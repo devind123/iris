@@ -6,7 +6,7 @@ Tarnfield gets about 1,200 submissions a month by email. Nine assistants retype 
 
 ## Try it
 
-Open the link and pick one of the three starting points. There is no sign-up. Switch between the assistant, underwriters, CUO and compliance lead at the bottom left.
+Open **https://iris-ochre-three.vercel.app** and pick one of the three starting points. There is no sign-up. Switch between the assistant, underwriters, CUO and compliance lead at the bottom left.
 
 - **Kessler Machine Shop:** a missing detail that can't matter. The file goes straight to an underwriter.
 - **Tolland Furniture:** a missing detail that decides the outcome. Approve the question, answer it as the broker, and the file moves on.
@@ -68,7 +68,7 @@ The gap test itself agrees with a separate brute-force version of the rules on 1
 - The role switcher is for the demo and is not a security control. Each visitor's workspace is private to a cookie.
 - It reads PDF and .xlsx files only.
 
-**Deliberately left out:** letting the CUO make some actions automatic, ranking by urgency, plain-English audit questions, and similar past decisions. These are the next steps.
+**Left out:** letting an underwriter hold a file for a detail the rules say can't matter, letting the CUO make some actions automatic, ranking by urgency, plain-English audit questions, and similar past decisions. These are the next steps.
 
 ## Run it yourself
 
