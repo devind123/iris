@@ -1,8 +1,10 @@
 import "server-only";
+import { assess } from "@/engine/assess";
+import type { Submission } from "@/engine/submission";
 import { isDecider, referTo, routeFor } from "@/lib/authority";
-import { ACTION_LABEL } from "@/lib/format";
+import { ACTION_LABEL, isoDay } from "@/lib/format";
 import { PEOPLE } from "@/lib/people";
-import type { Action, Case, CaseEvent, Decision, Message, Role } from "@/lib/types";
+import type { Action, Case, CaseData, CaseEvent, Decision, Message, Role } from "@/lib/types";
 import type { Db, Sql } from "./db";
 import { SAMPLES } from "./seed";
 
@@ -12,9 +14,17 @@ export class UserError extends Error {}
 const CASE = `id, status, route, data, decision, received_at as "receivedAt"`;
 const MESSAGE = `id::text, case_id as "caseId", direction, sender, recipient, subject, body, attachments, at`;
 
-const record = (sql: Sql, workspace: string, caseId: string, actor: string, title: string, detail?: string, at = new Date()) =>
-  sql.query(`insert into events (workspace_id, case_id, actor, title, detail, at) values ($1,$2,$3,$4,$5,$6)`,
-    [workspace, caseId, actor, title, detail ?? null, at]);
+const record = (sql: Sql, workspace: string, caseId: string, actor: string, title: string, detail?: string, at = new Date(), data?: unknown) =>
+  sql.query(`insert into events (workspace_id, case_id, actor, title, detail, at, data) values ($1,$2,$3,$4,$5,$6,$7)`,
+    [workspace, caseId, actor, title, detail ?? null, at, data === undefined ? null : JSON.stringify(data)]);
+
+/** One line for the case record. The full result is stored beside it. */
+function assessmentNote({ assessment: a }: CaseData) {
+  const holding = a.gaps.filter((g) => g.result === "blocking").length;
+  const tested = a.capped ? "Too many combinations to test" : `Tested ${a.combinations} ${a.combinations === 1 ? "combination" : "combinations"}`;
+  const outcome = a.recommendation ? `Recommends ${a.recommendation.action}` : `${holding} missing ${holding === 1 ? "detail decides" : "details decide"} the outcome`;
+  return `${outcome}. ${tested} with appetite guide version ${a.rulesVersion}.`;
+}
 
 const byline = (role: Role) => `${PEOPLE[role].name}, ${PEOPLE[role].title}`;
 
@@ -27,8 +37,10 @@ export function createStore(db: Db) {
         if (!made.rows.length) return;
         for (const s of SAMPLES) {
           const received = new Date(Date.now() - s.minutesAgo * 60_000);
+          const submission: Submission = { ...s.submission, received: isoDay(received) };
+          const data: CaseData = { ...s.data, submission, assessment: assess(submission) };
           await sql.query(`insert into cases (workspace_id, id, status, route, data, received_at) values ($1,$2,$3,$4,$5,$6)`,
-            [workspace, s.id, s.status, routeFor(s.data.tiv), JSON.stringify(s.data), received]);
+            [workspace, s.id, data.assessment.recommendation ? "ready" : "blocked", routeFor(data.tiv), JSON.stringify(data), received]);
           await sql.query(
             `insert into messages (workspace_id, case_id, direction, sender, recipient, subject, body, attachments, at) values ($1,$2,'in',$3,$4,$5,$6,$7,$8)`,
             [workspace, s.id, `${s.data.broker.contact}, ${s.data.broker.firm}`, "submissions@tarnfield.example", s.email.subject, s.email.body,
@@ -36,6 +48,8 @@ export function createStore(db: Db) {
           for (const e of s.events) {
             await record(sql, workspace, s.id, e.actor, e.title, e.detail, new Date(received.getTime() + e.after * 60_000));
           }
+          await record(sql, workspace, s.id, "Rules and gap test", "Checked against the appetite guide", assessmentNote(data), new Date(received.getTime() + 3 * 60_000),
+            { submission, assessment: data.assessment });
         }
       });
     },
@@ -75,9 +89,10 @@ export function createStore(db: Db) {
         }
         const decision: Decision = { action, reason: why, by: PEOPLE[role].name, role, at: new Date().toISOString() };
         await sql.query(`update cases set status = 'decided', decision = $3 where workspace_id = $1 and id = $2`, [workspace, id, JSON.stringify(decision)]);
-        const suggested = file.data.recommendation?.action;
+        const { recommendation, rulesVersion } = file.data.assessment;
+        const suggested = recommendation?.action;
         await record(sql, workspace, id, byline(role), `Decision: ${ACTION_LABEL[action]}`,
-          suggested && suggested !== action ? `${why} (Recommendation was ${ACTION_LABEL[suggested].toLowerCase()}.)` : why);
+          suggested && suggested !== action ? `${why} (Recommendation was ${ACTION_LABEL[suggested].toLowerCase()}.)` : why, new Date(), { recommendation, rulesVersion });
       });
     },
 

@@ -1,3 +1,6 @@
+import type { Assessment } from "@/engine/assess";
+import type { Submission } from "@/engine/submission";
+
 export type Role = "assistant" | "underwriter" | "senior" | "cuo" | "compliance";
 /** The roles that can decide a file. */
 export type Decider = "underwriter" | "senior" | "cuo";
@@ -14,17 +17,6 @@ export type Doc = { id: string; name: string; title: string } & (
 
 export type Fact = { label: string; value: string; note?: string; source: SourceRef };
 
-export type Gap = {
-  id: string;
-  field: string;
-  subject: string;
-  result: "blocking" | "non_blocking" | "not_needed";
-  /** One sentence a person can check. */
-  finding: string;
-  /** What the rules return across the possible values, in order, with no holes. */
-  sweep: { unit: string; segments: { from: number; to: number; outcome: Action }[] };
-};
-
 export type EntryField = {
   label: string;
   value: string | null;
@@ -32,7 +24,7 @@ export type EntryField = {
   source?: SourceRef;
 };
 
-export type Draft = { subject: string; body: string; blocking: boolean };
+export type Draft = { subject: string; body: string };
 
 /** Everything known about a submission. Status and route live in their own columns. */
 export type CaseData = {
@@ -41,17 +33,18 @@ export type CaseData = {
   broker: { firm: string; contact: string; email: string };
   states: string;
   locations: number;
+  /** The facts the rules use, and what the rules and gap test made of them. */
+  submission: Submission;
+  assessment: Assessment;
   /** Total insured value in US dollars. */
   tiv: number;
   startDate: string;
-  recommendation: { action: Action; reason: string } | null;
   facts: Fact[];
-  gaps: Gap[];
   entry: EntryField[];
   documents: Doc[];
   /** A broker request waiting for an assistant to approve it. */
   draft: Draft | null;
-  /** True while the content was written by hand rather than by the agents. */
+  /** True while the facts were read from the documents by hand rather than by the agents. */
   sample: boolean;
 };
 

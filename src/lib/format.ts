@@ -9,6 +9,9 @@ export function money(value: number) {
 export const day = (iso: string) =>
   new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(iso));
 
+/** The day it was at Tarnfield, as an ISO date. */
+export const isoDay = (at: Date) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: ZONE }).format(at);
+
 export const time = (at: Date) =>
   new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: ZONE }).format(at);
 

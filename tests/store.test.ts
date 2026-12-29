@@ -54,6 +54,20 @@ describe("store", () => {
     expect(await store.listCases(id)).toHaveLength(SAMPLES.length);
   });
 
+  it("works out every sample's result with the real engine", async () => {
+    const files = Object.fromEntries((await store.listCases(ws)).map((c) => [c.id, c]));
+    expect(files["delmar-print-works"]).toMatchObject({ status: "ready", data: { assessment: { gaps: [], recommendation: { action: "quote", route: "underwriter" } } } });
+    expect(files["kessler-machine-shop"]).toMatchObject({ status: "ready", data: { assessment: { gaps: [{ field: "Build year", result: "non_blocking" }, { field: "Rewiring", result: "not_needed" }] } } });
+    expect(files["tolland-furniture"]).toMatchObject({ status: "blocked", data: { assessment: { recommendation: null, gaps: [{ field: "Roof year", result: "blocking" }] } } });
+    for (const c of Object.values(files)) expect(c.data.submission.buildings.reduce((n, b) => n + (b.value as number), 0)).toBe(c.data.tiv);
+  });
+
+  it("keeps the full test result in the record", async () => {
+    const { rows } = await db.query<{ data: { assessment: { rulesVersion: string } } }>(
+      `select data from events where workspace_id = $1 and case_id = 'tolland-furniture' and actor = 'Rules and gap test'`, [ws]);
+    expect(rows[0].data.assessment.rulesVersion).toBe("1");
+  });
+
   it("records a decision, once, without touching other workspaces", async () => {
     const other = crypto.randomUUID();
     await store.ensureWorkspace(other);

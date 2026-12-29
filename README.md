@@ -6,7 +6,13 @@ Iris prepares insurance submissions for an underwriter's decision. It is a demo 
 
 The platform works: inbox, My work, case pages, role switching, decisions, broker request approval and an append-only case record.
 
-The case content is **sample data written by hand** and is labelled that way on screen. The rules, the gap test and the agents are not connected yet.
+The **rules** and the **gap test** are real and work out every recommendation. The facts they use were read from the sample documents by hand, so screens carry a "Sample data" tag until the agents do the reading.
+
+## How a file is judged
+
+- `src/engine/rules.ts`: the appetite guide as versioned data.
+- `src/engine/assess.ts`: the gap test. For each missing or uncertain detail it tries values on both sides of every limit, in combination with the other gaps, and compares the recommendation and who decides. If nothing changes, the file moves on. If there are too many combinations to test, the gaps hold the file.
+- `tests/oracle.test.ts`: checks the gap test against a slow, separate version of the rules on 10,000 random files.
 
 ## Run it
 
@@ -23,8 +29,11 @@ pnpm test && pnpm typecheck && pnpm lint
 
 ## Assumptions
 
-- The client gave us the authority limits ($10M, $50M) and the "refer any appetite exception" rule. Every other appetite rule is ours, written for the demo.
+- The client gave us the authority limits ($10M, $50M) and the "refer any appetite exception" rule. Every other appetite rule is ours, written for the demo, including the general liability revenue limit.
 - A file is referred to the next level up. The CUO decides anything that reaches them.
+- Roof age is measured in whole years at the start date. Without a start date, we test the arrival date and a year later.
+- An excluded state counts whatever the building is worth. Building rules skip buildings under $250k.
+- A roof can't be older than its building.
 - The inbox, outbox, policy system and property records are stand-ins. No real email is sent.
 - The role switcher is for the demo and is not a security control.
 - Each visitor gets a private workspace, held in a cookie.

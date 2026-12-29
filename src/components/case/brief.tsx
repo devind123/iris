@@ -8,6 +8,7 @@ import { ACTION_LABEL } from "@/lib/format";
 import { PEOPLE } from "@/lib/people";
 import type { Role, SourceRef } from "@/lib/types";
 import type { CaseFile } from "./case-view";
+import { Checks } from "./checks";
 import { DecisionPanel } from "./decision-panel";
 import { GapSweep } from "./gap-sweep";
 import { SourceLink } from "./source-link";
@@ -16,27 +17,31 @@ type Props = { file: CaseFile; role: Role; selected: SourceRef; onSource: (ref: 
 
 export function Brief({ file, role, selected, onSource, onEmails }: Props) {
   const { data, status } = file;
+  const { recommendation, gaps, checks, rulesVersion } = data.assessment;
+  const unneeded = gaps.filter((g) => g.result === "not_needed");
+  const holding = gaps.filter((g) => g.result === "blocking").length;
   const unverified = data.entry.filter((f) => f.status === "unverified").length;
   return (
     <div className="space-y-12 pb-16">
       <section>
         <h2 className="text-[26px] leading-tight tracking-[-0.03em]">
           {status === "decided" && file.decision ? `Decided: ${ACTION_LABEL[file.decision.action].toLowerCase()}`
-            : data.recommendation ? `Recommended: ${ACTION_LABEL[data.recommendation.action].toLowerCase()}`
+            : recommendation ? `Recommended: ${ACTION_LABEL[recommendation.action].toLowerCase()}`
             : "No recommendation yet"}
         </h2>
         <p className="mt-1.5 text-soft">
-          {status === "decided" && data.recommendation ? `Iris recommended ${ACTION_LABEL[data.recommendation.action].toLowerCase()}. ` : ""}
-          {data.recommendation?.reason ?? "One missing detail decides the outcome, so Iris is not guessing."}
+          {status === "decided" && recommendation ? `Iris recommended ${ACTION_LABEL[recommendation.action].toLowerCase()}. ` : ""}
+          {recommendation?.reason ?? `${holding === 1 ? "One missing detail decides" : `${holding} missing details decide`} the outcome, so Iris is not guessing.`}
           {unverified ? ` ${unverified} values are unverified.` : ""}
         </p>
         {status === "ready" || status === "decided" ? <DecisionPanel file={file} role={role} /> : <Blocked file={file} role={role} onEmails={onEmails} />}
       </section>
 
-      {data.gaps.length ? (
+      {gaps.length ? (
         <section>
           <h2 className="mb-4 text-lg tracking-[-0.02em]">What&apos;s missing, and whether it matters</h2>
-          <div className="space-y-4">{data.gaps.map((gap) => <GapSweep key={gap.id} gap={gap} />)}</div>
+          <div className="space-y-4">{gaps.filter((g) => g.result !== "not_needed").map((gap) => <GapSweep key={gap.id} gap={gap} />)}</div>
+          {unneeded.length ? <p className="mt-4 text-sm text-soft">Also unknown, but it can&apos;t change the decision and isn&apos;t needed later: {unneeded.map((g) => `${g.field.toLowerCase()}${g.subject ? ` of the ${g.subject.split(",")[0].toLowerCase()}` : ""}`).join(", ")}.</p> : null}
         </section>
       ) : null}
 
@@ -55,6 +60,8 @@ export function Brief({ file, role, selected, onSource, onEmails }: Props) {
           ))}
         </dl>
       </section>
+
+      <Checks checks={checks} version={rulesVersion} />
     </div>
   );
 }

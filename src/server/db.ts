@@ -44,6 +44,8 @@ create table if not exists events (
   detail text,
   foreign key (workspace_id, case_id) references cases(workspace_id, id)
 );
+-- What the rules and gap test returned, kept whole so a decision can be explained later.
+alter table events add column if not exists data jsonb;
 create index if not exists events_case on events (workspace_id, case_id, id);
 create index if not exists messages_case on messages (workspace_id, case_id, id);
 

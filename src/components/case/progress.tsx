@@ -4,9 +4,9 @@ import type { CaseFile } from "./case-view";
 
 /** Where the file is. Orange marks a step that waits for one of our people. */
 export function Progress({ file }: { file: CaseFile }) {
-  const { status, data } = file;
+  const { status } = file;
   const at = status === "decided" ? 4 : status === "ready" ? 3 : 2;
-  const steps = ["Received", "Read", status === "waiting_broker" ? "Waiting for broker" : data.draft?.blocking ? "Missing detail" : "Complete enough", "Decision"];
+  const steps = ["Received", "Read", status === "waiting_broker" ? "Waiting for broker" : status === "blocked" ? "Missing detail" : "Complete enough", "Decision"];
   return (
     <ol className="my-7 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm" aria-label="Progress">
       {steps.map((name, i) => {

@@ -18,12 +18,12 @@ export function Emails({ file, role, thread }: { file: CaseFile; role: Role; thr
           <p className="mt-3 leading-relaxed whitespace-pre-line">{m.body}</p>
         </article>
       ))}
-      {file.data.draft ? <DraftCard id={file.id} draft={file.data.draft} to={`${file.data.broker.contact}, ${file.data.broker.firm}`} role={role} /> : null}
+      {file.data.draft ? <DraftCard id={file.id} draft={file.data.draft} blocking={file.status === "blocked"} to={`${file.data.broker.contact}, ${file.data.broker.firm}`} role={role} /> : null}
     </div>
   );
 }
 
-function DraftCard({ id, draft, to, role }: { id: string; draft: Draft; to: string; role: Role }) {
+function DraftCard({ id, draft, blocking, to, role }: { id: string; draft: Draft; blocking: boolean; to: string; role: Role }) {
   const [body, setBody] = useState(draft.body);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -38,7 +38,7 @@ function DraftCard({ id, draft, to, role }: { id: string; draft: Draft; to: stri
 
   return (
     <form className="rounded-xl bg-white p-5 shadow-lift" onSubmit={(e) => { e.preventDefault(); send(); }}>
-      <p className="flex items-center gap-2 text-sm text-person-ink"><span className="size-2 rounded-full bg-person" aria-hidden="true" />Draft, not sent. {draft.blocking ? "The file waits for this answer." : "The file is not waiting for this answer."}</p>
+      <p className="flex items-center gap-2 text-sm text-person-ink"><span className="size-2 rounded-full bg-person" aria-hidden="true" />Draft, not sent. {blocking ? "The file waits for this answer." : "The file is not waiting for this answer."}</p>
       <p className="mt-3 text-sm text-soft">To {to}</p>
       <label htmlFor={field}>{draft.subject}</label>
       <Textarea id={field} value={body} onChange={(e) => setBody(e.target.value)} readOnly={!mine} maxLength={5000} className="mt-3 min-h-60 bg-white text-base leading-relaxed" />

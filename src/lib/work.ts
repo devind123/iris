@@ -8,11 +8,13 @@ export function needsRole(file: Case, role: Role) {
 
 /** Why a file is where it is, in words a person can act on. */
 export function reasonFor(file: Case, role: Role): { why: string; next: string } {
-  const gap = file.data.gaps[0];
-  const missing = gap ? `${gap.field} of the ${gap.subject.split(",")[0].toLowerCase()}` : "";
+  const { gaps } = file.data.assessment;
+  const holds = gaps.find((g) => g.result === "blocking");
+  const gap = holds ?? gaps.find((g) => g.result === "non_blocking");
+  const missing = gap ? `${gap.field}${gap.subject ? ` of the ${gap.subject.split(",")[0].toLowerCase()}` : ""}` : "";
   if (file.status === "decided") return { why: `Decided by ${file.decision?.by}`, next: "View the record" };
   if (role === "assistant" && file.data.draft) {
-    return file.data.draft.blocking
+    return holds
       ? { why: `${missing} decides the outcome`, next: "Approve the broker request" }
       : { why: `${missing} is missing, but nothing is on hold`, next: "Approve the broker request" };
   }
