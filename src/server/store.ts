@@ -95,6 +95,13 @@ export function createStore(db: Db) {
       (await db.query<Case>(`select ${CASE} from cases where workspace_id = $1 order by received_at`, [workspace])).rows,
     getCase: async (workspace: string, id: string) =>
       (await db.query<Case>(`select ${CASE} from cases where workspace_id = $1 and id = $2`, [workspace, id])).rows[0] ?? null,
+    /** When each file arrived, first got a reply and was decided. A referral is neither. */
+    listTimes: async (ws: string) =>
+      (await db.query<{ id: string; insured: string; arrived: Date; firstReply: Date | null; decided: Date | null; seconds: number; untouched: boolean }>(
+        `select c.id, c.data->>'insured' as insured, c.received_at as arrived, (c.decision->>'at')::timestamptz as decided, (c.data->'run'->>'seconds')::int as seconds,
+                least((c.decision->>'at')::timestamptz, (select min(m.at) from messages m where m.workspace_id = c.workspace_id and m.case_id = c.id and m.direction = 'out')) as "firstReply",
+                not exists (select 1 from messages m where m.workspace_id = c.workspace_id and m.case_id = c.id and m.sender <> 'Tarnfield Commercial Insurance' and m.subject like 'Reply:%') and c.data->'settled' = '{}'::jsonb as untouched
+         from cases c where c.workspace_id = $1 order by c.received_at desc`, [ws])).rows,
     listInbox: async (workspace: string) =>
       (await db.query<Message>(`select ${MESSAGE} from messages where workspace_id = $1 and direction = 'in' order by at desc`, [workspace])).rows,
     listThread: async (workspace: string, id: string) =>

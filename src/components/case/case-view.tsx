@@ -74,7 +74,7 @@ export function CaseView({ file, role, initialTab, thread, events, stalled }: Pr
               <TabsContent value="brief" className="pt-8 text-base"><Brief file={file} role={role} selected={source} onSource={show} onEmails={() => changeTab("emails")} brokerLink={thread.findLast((m) => m.link)?.link ?? null} /></TabsContent>
               <TabsContent value="entry" className="pt-8 text-base"><Entry file={file} selected={source} onSource={show} /></TabsContent>
               <TabsContent value="emails" className="pt-8 text-base"><Emails file={file} role={role} thread={thread} /></TabsContent>
-              <TabsContent value="record" className="pt-8 text-base"><Record events={events} /></TabsContent>
+              <TabsContent value="record" className="pt-8 text-base"><Record id={file.id} events={events} /></TabsContent>
             </Tabs>
           )}
         </div>

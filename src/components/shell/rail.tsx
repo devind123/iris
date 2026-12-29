@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsUpDown, Inbox, ListChecks } from "lucide-react";
+import { ChevronsUpDown, Clock, Inbox, ListChecks } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTransition } from "react";
@@ -20,6 +20,7 @@ export function Rail({ role, waiting }: { role: Role; waiting: number }) {
   const links = [
     { href: "/work", name: "My work", icon: ListChecks, on: path.startsWith("/work") || path.startsWith("/cases"), count: waiting },
     { href: "/inbox", name: "Inbox", icon: Inbox, on: path.startsWith("/inbox"), count: 0 },
+    { href: "/time", name: "Time", icon: Clock, on: path.startsWith("/time"), count: 0 },
   ];
 
   return (

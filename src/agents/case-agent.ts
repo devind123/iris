@@ -124,6 +124,9 @@ function rawOf(d: CaseData, gap: string) {
   return s[group as "revenue"];
 }
 
+/** People know buildings by name, not by our ids. */
+const named = (d: CaseData, text: string) => d.submission!.buildings.reduce((t, b) => t.replace(new RegExp(`(the )?(building )?\\b${b.id}\\b`, "gi"), `the ${b.name.toLowerCase()}`), text);
+
 /** The sensible default order, used when the models can't choose. */
 function nextByRule(d: CaseData): Step | null {
   const open = blocking(d);
@@ -208,7 +211,7 @@ export async function runCase(start: CaseData, wake: Wake, host: Host): Promise<
       const { tool: name, input } = await choose({ purpose: "Choose next step", instructions: INSTRUCTIONS, tools: TOOLS, trace: host.trace, messages: [{ role: "user", content: situation(d, notes) }] });
       const { reason: why, ...rest } = input as { reason: string };
       chosen = { name, ...rest } as Step;
-      because = why;
+      because = named(d, why);
     } catch (error) {
       if (!(error instanceof ModelsUnavailable)) throw error;
       if (!plain) await host.log(AGENT, "The AI models are busy, so standard steps take over", "Nothing is lost. The same checks apply.");
