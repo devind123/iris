@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
 
@@ -107,8 +108,32 @@ async function open(): Promise<Db> {
   const { Pool } = await import("pg");
   // Always check the server's certificate, whatever the address asks for.
   const pool = new Pool({ connectionString: url.replace(/sslmode=(prefer|require|verify-ca)\b/, "sslmode=verify-full"), max: 5 });
-  // One instance at a time creates the schema, so parallel cold starts don't collide.
-  await pool.query(`begin; select pg_advisory_xact_lock(4747); ${SCHEMA} commit;`);
+  // Changing tables locks them, which can collide with work in progress. So the
+  // schema is applied once per version, not every time a server starts.
+  const version = createHash("sha256").update(SCHEMA).digest("hex");
+  const applied = async () => {
+    const { rows } = await pool.query(`select to_regclass('schema_version') is not null as ready`);
+    return rows[0].ready && (await pool.query(`select 1 from schema_version where version = $1`, [version])).rows.length > 0;
+  };
+  if (!(await applied())) {
+    const client = await pool.connect();
+    try {
+      await client.query("begin");
+      await client.query("select pg_advisory_xact_lock(4747)");
+      // Another server may have finished while this one waited.
+      if (!(await applied())) {
+        await client.query(SCHEMA);
+        await client.query(`create table if not exists schema_version (version text primary key, at timestamptz not null default now())`);
+        await client.query(`insert into schema_version (version) values ($1) on conflict do nothing`, [version]);
+      }
+      await client.query("commit");
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
   return {
     query: (text, params) => pool.query(text, params) as never,
     async transaction(run) {

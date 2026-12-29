@@ -102,6 +102,11 @@ export function createStore(db: Db) {
                 least((c.decision->>'at')::timestamptz, (select min(m.at) from messages m where m.workspace_id = c.workspace_id and m.case_id = c.id and m.direction = 'out')) as "firstReply",
                 not exists (select 1 from messages m where m.workspace_id = c.workspace_id and m.case_id = c.id and m.sender <> 'Tarnfield Commercial Insurance' and m.subject like 'Reply:%') and c.data->'settled' = '{}'::jsonb as untouched
          from cases c where c.workspace_id = $1 order by c.received_at desc`, [ws])).rows,
+    /** Changes whenever anything in the workspace, or in one case, does. Cheap enough to ask for often. */
+    stamp: async (ws: string, id: string | null) =>
+      (await db.query<{ stamp: string }>(
+        `select concat((select max(id) from events where workspace_id = $1 and ($2::text is null or case_id = $2)), '/',
+                (select string_agg(status || route, ',' order by id) from cases where workspace_id = $1 and ($2::text is null or id = $2))) as stamp`, [ws, id])).rows[0].stamp,
     listInbox: async (workspace: string) =>
       (await db.query<Message>(`select ${MESSAGE} from messages where workspace_id = $1 and direction = 'in' order by at desc`, [workspace])).rows,
     listThread: async (workspace: string, id: string) =>

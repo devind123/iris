@@ -48,7 +48,7 @@ export function CaseView({ file, role, initialTab, thread, events, stalled }: Pr
 
   return (
     <div className={read ? "xl:grid xl:h-dvh xl:grid-cols-[minmax(0,1fr)_minmax(420px,40%)]" : ""}>
-      <Follow on={(working && !stalled) || status === "waiting_broker"} />
+      <Follow id={file.id} on={(working && !stalled) || status === "waiting_broker"} />
       <div className="px-5 py-7 md:px-10 xl:overflow-y-auto">
         <div className="mx-auto max-w-[760px]">
           <div className="mb-5 flex items-center justify-between gap-4">

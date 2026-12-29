@@ -3,13 +3,35 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-/** Keeps the page up to date while the agents are working. */
-export function Follow({ on }: { on: boolean }) {
+const EVERY = 1500;
+/** A page left open refreshes now and then anyway, so a run that died is noticed. */
+const ANYWAY = 20_000;
+
+/** Keeps the page up to date while the agents or a broker are at work. */
+export function Follow({ on, id }: { on: boolean; id?: string }) {
   const router = useRouter();
   useEffect(() => {
     if (!on) return;
-    const timer = setInterval(() => { if (!document.hidden) router.refresh(); }, 1500);
+    let last: string | null = null;
+    let refreshed = Date.now();
+    let busy = false;
+    const timer = setInterval(async () => {
+      if (document.hidden || busy) return;
+      busy = true;
+      try {
+        const { stamp } = await (await fetch(`/api/stamp${id ? `?case=${encodeURIComponent(id)}` : ""}`)).json();
+        if ((last !== null && stamp !== last) || last === null || Date.now() - refreshed > ANYWAY) {
+          refreshed = Date.now();
+          router.refresh();
+        }
+        last = stamp;
+      } catch {
+        // Offline for a moment. The next try will catch up.
+      } finally {
+        busy = false;
+      }
+    }, EVERY);
     return () => clearInterval(timer);
-  }, [on, router]);
+  }, [on, id, router]);
   return null;
 }
