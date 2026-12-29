@@ -73,6 +73,6 @@ const Part = ({ title, children }: { title: string; children: React.ReactNode })
 const Table = ({ head, rows }: { head: string[]; rows: string[][] }) => (
   <table className="w-full border-collapse text-left text-[13px]">
     <thead><tr>{head.map((h) => <th key={h} className="border-b py-1.5 pr-4 font-normal text-soft">{h}</th>)}</tr></thead>
-    <tbody>{rows.map((r, i) => <tr key={i} className="break-inside-avoid">{r.map((c, j) => <td key={j} className="border-b py-1.5 pr-4 align-top">{c}</td>)}</tr>)}</tbody>
+    <tbody>{rows.map((r, i) => <tr key={i} className="break-inside-avoid">{r.map((c, j) => <td key={j} className={`border-b py-1.5 pr-4 align-top ${/^[A-Z][a-z]{2} \d+, \d+:\d\d/.test(c) ? "whitespace-nowrap" : ""}`}>{c}</td>)}</tr>)}</tbody>
   </table>
 );

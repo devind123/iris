@@ -35,6 +35,12 @@ export async function switchRole(role: string) {
   refresh();
 }
 
+/** From the welcome page: take a role and go to the right screen. */
+export async function startAs(role: string, to: string) {
+  if (isRole(role)) (await cookies()).set("iris_role", role, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
+  redirect(/^\/(cases|inbox|work)[\w/?=-]*$/.test(to) ? to : "/work");
+}
+
 const MAX_FILES = 6;
 const MAX_TOTAL = 4 * 1024 * 1024;
 const Id = z.string().max(80);

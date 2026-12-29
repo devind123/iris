@@ -16,7 +16,7 @@ export function Working({ id, events, failed, stalled }: { id: string; events: R
   return (
     <section className="pb-16">
       <h2 className="text-[26px] leading-tight tracking-[-0.03em]">{stopped ? "Iris couldn't finish this file" : "Iris is working on this file"}</h2>
-      <p className="mt-1.5 max-w-[60ch] text-soft">{stopped ? "The submission is safe. The free AI models are sometimes too busy to answer, and trying again usually works." : "Each step appears as it happens. It usually takes under a minute, and longer when the free AI models are busy."}</p>
+      <p className="mt-1.5 max-w-[60ch] text-soft">{stopped ? "The submission is safe. The free AI models are sometimes too busy to answer, and trying again usually works." : "Each step appears as it happens. It can take from ten seconds to two minutes, depending on how busy the free AI models are."}</p>
       <ol className="mt-6 rounded-xl bg-white p-5 shadow-lift" aria-live="polite">
         <AnimatePresence initial={false}>
           {events.map((e) => (

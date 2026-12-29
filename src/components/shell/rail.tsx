@@ -25,7 +25,7 @@ export function Rail({ role, waiting }: { role: Role; waiting: number }) {
 
   return (
     <aside className="flex flex-wrap items-center gap-2 border-b bg-muted px-4 py-3 md:sticky md:top-0 md:h-dvh md:flex-col md:flex-nowrap md:items-stretch md:border-r md:border-b-0 md:px-3 md:py-5">
-      <Link href="/work" className="rounded-md px-2 md:mb-1"><Logo /></Link>
+      <Link href="/" className="rounded-md px-2 md:mb-1" aria-label="Iris, start page"><Logo /></Link>
       <p className="hidden px-2 text-[13px] text-soft md:mb-5 md:block">Tarnfield Commercial Insurance</p>
       <nav className="order-last flex w-full gap-1 md:order-none md:flex-col" aria-label="Main">
         {links.map(({ href, name, icon: Icon, on, count }) => (
