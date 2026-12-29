@@ -1,7 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SampleTag } from "@/components/shell/sample-tag";
+import { Follow } from "@/components/shell/follow";
 import { day, elapsed, money } from "@/lib/format";
 import type { Case, Role } from "@/lib/types";
 import { needsRole, reasonFor } from "@/lib/work";
@@ -29,7 +29,7 @@ export default async function WorkPage() {
         <h1 className="text-[34px] leading-[1.08] tracking-[-0.035em]">
           {mine.length === 0 ? "Nothing needs you right now" : `${mine.length} ${mine.length === 1 ? "file needs" : "files need"} you`}
         </h1>
-        <SampleTag />
+        <Follow on={cases.some((c) => c.status === "working")} />
       </header>
       {mine.length ? <FileList files={mine} role={role} mine /> : <p className="max-w-[52ch] text-soft">{EMPTY[role]}</p>}
       {others.length ? (
@@ -43,17 +43,17 @@ export default async function WorkPage() {
 }
 
 function FileList({ files, role, mine = false }: { files: Case[]; role: Role; mine?: boolean }) {
-  const tab = mine && role === "assistant" ? "?tab=emails" : files[0] && role === "compliance" ? "?tab=record" : "";
+  const tabFor = (file: Case) => (role === "compliance" ? "?tab=record" : mine && role === "assistant" && file.data.draft && !file.data.tasks.length ? "?tab=emails" : "");
   return (
     <ul className="overflow-hidden rounded-xl bg-white shadow-lift">
       {files.map((file) => {
         const { why, next } = reasonFor(file, role);
         return (
           <li key={file.id} className="border-b last:border-b-0">
-            <Link href={`/cases/${file.id}${tab}`} className="group grid gap-x-6 gap-y-2 px-5 py-4 transition-colors hover:bg-paper focus-visible:bg-paper focus-visible:outline-none md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.5fr)_130px] md:items-center">
+            <Link href={`/cases/${file.id}${tabFor(file)}`} className="group grid gap-x-6 gap-y-2 px-5 py-4 transition-colors hover:bg-paper focus-visible:bg-paper focus-visible:outline-none md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.5fr)_130px] md:items-center">
               <span className="min-w-0">
                 <span className="block truncate text-[17px] tracking-[-0.015em]">{file.data.insured}</span>
-                <span className="figure text-soft">{money(file.data.tiv)}, starts {day(file.data.startDate)}</span>
+                <span className="figure text-soft">{file.data.assessment ? money(file.data.tiv) : "Not read yet"}{file.data.startDate ? `, starts ${day(file.data.startDate)}` : ""}</span>
               </span>
               <span className="text-sm">
                 <span className="flex items-baseline gap-2">

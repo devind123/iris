@@ -1,7 +1,9 @@
 import { ArrowRight, Paperclip } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SampleTag } from "@/components/shell/sample-tag";
+import { RunLive } from "@/components/inbox/run-live";
+import { Follow } from "@/components/shell/follow";
+import { RunTag } from "@/components/shell/run-tag";
 import { buttonVariants } from "@/components/ui/button";
 import { time } from "@/lib/format";
 import type { CaseStatus } from "@/lib/types";
@@ -11,7 +13,9 @@ import { session } from "@/server/session";
 export const metadata: Metadata = { title: "Inbox" };
 
 const STATUS: Record<CaseStatus, string> = {
-  blocked: "Request to approve",
+  working: "Being read",
+  failed: "Needs another try",
+  blocked: "With an assistant",
   waiting_broker: "Waiting for broker",
   ready: "With an underwriter",
   decided: "Decided",
@@ -26,11 +30,12 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="lg:grid lg:h-dvh lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
+      <Follow on={cases.some((c) => c.status === "working")} />
       <section className="border-b lg:overflow-y-auto lg:border-r lg:border-b-0" aria-label="Emails">
         <header className="px-5 pt-8 pb-5">
           <div className="flex items-center justify-between gap-3">
             <h1 className="text-[26px] tracking-[-0.03em]">Inbox</h1>
-            <SampleTag />
+            <Link href="/inbox/new" className={buttonVariants({ variant: "outline" })}>Send your own</Link>
           </div>
           <p className="mt-1 text-sm text-soft">A stand-in for submissions@tarnfield.example</p>
         </header>
@@ -65,9 +70,10 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
               ))}
             </ul>
             <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white p-5 shadow-lift">
-              <span><span className="block">{file.data.insured}</span><span className="text-sm text-soft">{STATUS[file.status]}</span></span>
+              <span><span className="mb-1 flex items-center gap-2.5">{file.data.insured}<RunTag run={file.data.run} /></span><span className="text-sm text-soft">{STATUS[file.status]}</span></span>
               <Link href={`/cases/${file.id}`} className={buttonVariants({ size: "lg", className: "px-4" })}>Open the case <ArrowRight /></Link>
             </div>
+            {file.data.sampleId && file.data.run.mode === "recorded" ? <RunLive sample={file.data.sampleId} /> : null}
           </div>
         </article>
       ) : <p className="p-12 text-soft">No emails yet. New submissions appear here as they arrive.</p>}

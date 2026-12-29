@@ -14,7 +14,7 @@ create table if not exists workspaces (
 create table if not exists cases (
   workspace_id uuid not null references workspaces(id),
   id text not null,
-  status text not null check (status in ('blocked','waiting_broker','ready','decided')),
+  status text not null,
   route text not null check (route in ('underwriter','senior','cuo')),
   data jsonb not null,
   decision jsonb,
@@ -44,6 +44,24 @@ create table if not exists events (
   detail text,
   foreign key (workspace_id, case_id) references cases(workspace_id, id)
 );
+create table if not exists files (
+  workspace_id uuid not null,
+  case_id text not null,
+  name text not null,
+  bytes bytea not null,
+  primary key (workspace_id, case_id, name),
+  foreign key (workspace_id, case_id) references cases(workspace_id, id)
+);
+create table if not exists live_runs (
+  id bigint generated always as identity primary key,
+  workspace_id uuid not null,
+  at timestamptz not null default now()
+);
+create index if not exists live_runs_at on live_runs (at);
+alter table cases drop constraint if exists cases_status_check;
+alter table cases add constraint cases_status_check check (status in ('working','failed','blocked','waiting_broker','ready','decided'));
+-- Only one agent run at a time may change a case. The lock expires if a run dies.
+alter table cases add column if not exists locked_until timestamptz;
 -- What the rules and gap test returned, kept whole so a decision can be explained later.
 alter table events add column if not exists data jsonb;
 create index if not exists events_case on events (workspace_id, case_id, id);

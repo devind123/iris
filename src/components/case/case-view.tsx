@@ -3,7 +3,8 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { SampleTag } from "@/components/shell/sample-tag";
+import { Follow } from "@/components/shell/follow";
+import { RunTag } from "@/components/shell/run-tag";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { day, money } from "@/lib/format";
 import { TABS, type Tab } from "@/lib/tabs";
@@ -14,56 +15,71 @@ import { Entry } from "./entry";
 import { Progress } from "./progress";
 import { Record } from "./record";
 import { SourcePanel } from "./source-panel";
+import { Working } from "./working";
 
 export type CaseFile = Omit<Case, "receivedAt">;
 export type ThreadItem = Omit<Message, "at"> & { at: string };
 export type RecordItem = Omit<CaseEvent, "at"> & { at: string };
 
-type Props = { file: CaseFile; role: Role; initialTab: Tab; thread: ThreadItem[]; events: RecordItem[] };
+type Props = { file: CaseFile; role: Role; initialTab: Tab; thread: ThreadItem[]; events: RecordItem[]; stalled: boolean };
 
-export function CaseView({ file, role, initialTab, thread, events }: Props) {
-  const { data } = file;
+/** Where to look first: what a person has to check, then what holds the file, then the first fact. */
+const firstSource = ({ data }: CaseFile): SourceRef | null => {
+  const gap = data.assessment?.gaps.toSorted((a, b) => Number(b.result === "blocking") - Number(a.result === "blocking")).find((g) => data.sources[g.id]);
+  return data.tasks.find((t) => t.source)?.source ?? (gap && data.sources[gap.id]) ?? data.facts.find((f) => f.source)?.source ?? null;
+};
+
+export function CaseView({ file, role, initialTab, thread, events, stalled }: Props) {
+  const { data, status } = file;
   const [tab, setTab] = useState<Tab>(initialTab);
-  const [source, setSource] = useState<SourceRef>(() => data.entry.find((f) => f.status === "missing")?.source ?? data.facts[0].source);
+  const [picked, setPicked] = useState<SourceRef | null>(null);
   // On small screens the source covers the page, so it only opens when asked for.
   const [sheetOpen, setSheetOpen] = useState(false);
-  const show = (ref: SourceRef) => { setSource(ref); setSheetOpen(true); };
+  const source = picked ?? firstSource(file);
+  const show = (ref: SourceRef) => { setPicked(ref); setSheetOpen(true); };
+  const working = status === "working";
+  const read = data.submission !== null;
 
   const changeTab = (next: Tab) => {
     setTab(next);
     window.history.replaceState(null, "", next === "brief" ? `/cases/${file.id}` : `/cases/${file.id}?tab=${next}`);
   };
+  const places = data.states.length > 3 ? `${data.states.length} states` : data.states.join(", ");
 
   return (
-    <div className="xl:grid xl:h-dvh xl:grid-cols-[minmax(0,1fr)_minmax(420px,40%)]">
+    <div className={read ? "xl:grid xl:h-dvh xl:grid-cols-[minmax(0,1fr)_minmax(420px,40%)]" : ""}>
+      <Follow on={working && !stalled} />
       <div className="px-5 py-7 md:px-10 xl:overflow-y-auto">
         <div className="mx-auto max-w-[760px]">
           <div className="mb-5 flex items-center justify-between gap-4">
             <Link href="/work" className="flex items-center gap-1.5 text-sm text-soft transition-colors hover:text-ink"><ArrowLeft className="size-4" />My work</Link>
-            {data.sample ? <SampleTag /> : null}
+            <RunTag run={data.run} />
           </div>
           <h1 className="text-[34px] leading-[1.08] tracking-[-0.035em] text-balance">{data.insured}</h1>
           <p className="mt-2 text-soft">
-            {data.business}, {data.locations} locations in {data.states}. <span className="text-ink">{money(data.tiv)}</span> insured, starting <span className="text-ink">{day(data.startDate)}</span>. Sent by {data.broker.firm}.
+            {read ? <>{data.business ? `${data.business}, ` : ""}{data.locations} {data.locations === 1 ? "location" : "locations"}{places ? ` in ${places}` : ""}. <span className="text-ink">{money(data.tiv)}</span> insured{data.startDate ? <>, starting <span className="text-ink">{day(data.startDate)}</span></> : null}. </> : null}
+            Sent by {data.broker.firm}.
           </p>
           <Progress file={file} />
-          <Tabs value={tab} onValueChange={(next) => changeTab(next as Tab)} className="gap-0">
-            <TabsList variant="line" className="h-10! w-full justify-start gap-5 border-b p-0">
-              {TABS.map((t) => (
-                <TabsTrigger key={t.id} value={t.id} className="h-10 flex-none rounded-none px-0 font-normal after:bottom-[-1px]! after:h-px! after:bg-navy">
-                  {t.name}
-                  {t.id === "emails" && data.draft && role === "assistant" ? <span className="size-1.5 rounded-full bg-person"><span className="sr-only">needs you</span></span> : null}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-            <TabsContent value="brief" className="pt-8 text-base"><Brief file={file} role={role} selected={source} onSource={show} onEmails={() => changeTab("emails")} /></TabsContent>
-            <TabsContent value="entry" className="pt-8 text-base"><Entry file={file} selected={source} onSource={show} /></TabsContent>
-            <TabsContent value="emails" className="pt-8 text-base"><Emails file={file} role={role} thread={thread} /></TabsContent>
-            <TabsContent value="record" className="pt-8 text-base"><Record events={events} /></TabsContent>
-          </Tabs>
+          {working || status === "failed" ? <Working id={file.id} events={events} failed={status === "failed"} stalled={stalled} /> : (
+            <Tabs value={tab} onValueChange={(next) => changeTab(next as Tab)} className="gap-0">
+              <TabsList variant="line" className="h-10! w-full justify-start gap-5 border-b p-0">
+                {TABS.map((t) => (
+                  <TabsTrigger key={t.id} value={t.id} className="h-10 flex-none rounded-none px-0 font-normal after:bottom-[-1px]! after:h-px! after:bg-navy">
+                    {t.name}
+                    {role === "assistant" && ((t.id === "emails" && data.draft) || (t.id === "brief" && data.tasks.length)) ? <span className="size-1.5 rounded-full bg-person"><span className="sr-only">needs you</span></span> : null}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              <TabsContent value="brief" className="pt-8 text-base"><Brief file={file} role={role} selected={source} onSource={show} onEmails={() => changeTab("emails")} /></TabsContent>
+              <TabsContent value="entry" className="pt-8 text-base"><Entry file={file} selected={source} onSource={show} /></TabsContent>
+              <TabsContent value="emails" className="pt-8 text-base"><Emails file={file} role={role} thread={thread} /></TabsContent>
+              <TabsContent value="record" className="pt-8 text-base"><Record events={events} /></TabsContent>
+            </Tabs>
+          )}
         </div>
       </div>
-      <SourcePanel documents={data.documents} source={source} onSelect={setSource} open={sheetOpen} onClose={() => setSheetOpen(false)} />
+      {read ? <SourcePanel caseId={file.id} documents={data.documents} source={source} onSelect={setPicked} open={sheetOpen} onClose={() => setSheetOpen(false)} /> : null}
     </div>
   );
 }

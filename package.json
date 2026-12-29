@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "samples": "node scripts/make-samples.ts",
-    "evaluate": "tsx --env-file=.env.local scripts/evaluate.mts"
+    "evaluate": "tsx --env-file=.env.local scripts/evaluate.mts",
+    "record": "tsx --conditions=react-server --env-file=.env.local scripts/record.mts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.149",
@@ -28,6 +29,7 @@
     "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
     "shadcn": "^4.24.1",
     "tw-animate-css": "^1.5.0",
     "zod": "^4.6.7"

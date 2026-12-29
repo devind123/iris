@@ -12,12 +12,13 @@ import { Checks } from "./checks";
 import { DecisionPanel } from "./decision-panel";
 import { GapSweep } from "./gap-sweep";
 import { SourceLink } from "./source-link";
+import { TaskCard } from "./task-card";
 
-type Props = { file: CaseFile; role: Role; selected: SourceRef; onSource: (ref: SourceRef) => void; onEmails: () => void };
+type Props = { file: CaseFile; role: Role; selected: SourceRef | null; onSource: (ref: SourceRef) => void; onEmails: () => void };
 
 export function Brief({ file, role, selected, onSource, onEmails }: Props) {
   const { data, status } = file;
-  const { recommendation, gaps, checks, rulesVersion } = data.assessment;
+  const { recommendation, gaps, checks, rulesVersion } = data.assessment!;
   const unneeded = gaps.filter((g) => g.result === "not_needed");
   const holding = gaps.filter((g) => g.result === "blocking").length;
   const unverified = data.entry.filter((f) => f.status === "unverified").length;
@@ -32,10 +33,20 @@ export function Brief({ file, role, selected, onSource, onEmails }: Props) {
         <p className="mt-1.5 text-soft">
           {status === "decided" && recommendation ? `Iris recommended ${ACTION_LABEL[recommendation.action].toLowerCase()}. ` : ""}
           {recommendation?.reason ?? `${holding === 1 ? "One missing detail decides" : `${holding} missing details decide`} the outcome, so Iris is not guessing.`}
-          {unverified ? ` ${unverified} values are unverified.` : ""}
+          {unverified && status === "ready" ? ` ${unverified === 1 ? "One value is" : `${unverified} values are`} unverified.` : ""}
         </p>
-        {status === "ready" || status === "decided" ? <DecisionPanel file={file} role={role} /> : <Blocked file={file} role={role} onEmails={onEmails} />}
+        {data.summary ? <p className="mt-4 max-w-[64ch]">{data.summary}</p> : null}
+        {status === "ready" || status === "decided" ? <DecisionPanel file={file} role={role} />
+          : data.tasks.length ? data.tasks.map((t) => <TaskCard key={t.gap} id={file.id} task={t} role={role} onSource={onSource} />)
+          : <Blocked file={file} role={role} onEmails={onEmails} />}
       </section>
+
+      {data.notices.length ? (
+        <section>
+          <h2 className="mb-3 text-lg tracking-[-0.02em]">Worth knowing</h2>
+          <ul className="border-t">{data.notices.map((n) => <li key={n.text} className="border-b py-3"><SourceLink source={n.source} selected={selected} onSource={onSource}>{n.text}</SourceLink></li>)}</ul>
+        </section>
+      ) : null}
 
       {gaps.length ? (
         <section>
@@ -50,7 +61,7 @@ export function Brief({ file, role, selected, onSource, onEmails }: Props) {
         <p className="mb-3 text-sm text-soft">Select a value to see it in the broker&apos;s document.</p>
         <dl className="border-t">
           {data.facts.map((fact) => (
-            <div key={fact.label} className="grid gap-x-6 gap-y-0.5 border-b py-3 sm:grid-cols-[150px_minmax(0,1fr)]">
+            <div key={fact.id} className="grid gap-x-6 gap-y-0.5 border-b py-3 sm:grid-cols-[150px_minmax(0,1fr)]">
               <dt className="text-soft">{fact.label}</dt>
               <dd>
                 <SourceLink source={fact.source} selected={selected} onSource={onSource}>{fact.value}</SourceLink>

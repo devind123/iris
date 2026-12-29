@@ -2,10 +2,14 @@
 
 import { refresh } from "next/cache";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
+import type { Wake } from "@/agents/case-agent";
 import { isRole } from "@/lib/people";
+import { wakeAgent } from "@/server/run";
 import { session } from "@/server/session";
-import { UserError } from "@/server/store";
+import { UserError, type Store } from "@/server/store";
 
 export type Result = { error: string } | { ok: true };
 
@@ -21,13 +25,18 @@ async function attempt(run: () => Promise<void>): Promise<Result> {
   return { ok: true };
 }
 
+/** Lets the agent work after the page has answered. The case page follows along. */
+const inBackground = (store: Store, workspace: string, id: string, wake: Wake) => after(() => wakeAgent(store, workspace, id, wake));
+
 export async function switchRole(role: string) {
   if (!isRole(role)) return;
   (await cookies()).set("iris_role", role, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
   refresh();
 }
 
-const DecideInput = z.object({ id: z.string().max(80), action: z.enum(["quote", "decline", "refer"]), reason: z.string().max(2000) });
+const Id = z.string().max(80);
+
+const DecideInput = z.object({ id: Id, action: z.enum(["quote", "decline", "refer"]), reason: z.string().max(2000) });
 export async function decide(input: z.infer<typeof DecideInput>) {
   return attempt(async () => {
     const { id, action, reason } = DecideInput.parse(input);
@@ -36,11 +45,72 @@ export async function decide(input: z.infer<typeof DecideInput>) {
   });
 }
 
-const RequestInput = z.object({ id: z.string().max(80), body: z.string().max(5000) });
+const RequestInput = z.object({ id: Id, body: z.string().max(5000) });
 export async function sendRequest(input: z.infer<typeof RequestInput>) {
   return attempt(async () => {
     const { id, body } = RequestInput.parse(input);
     const { store, workspace, role } = await session();
     await store.sendRequest(workspace, id, role, body);
   });
+}
+
+const TaskInput = z.object({ id: Id, gap: z.string().max(80), value: z.string().trim().min(1).max(200).nullable() });
+export async function answerTask(input: z.infer<typeof TaskInput>) {
+  return attempt(async () => {
+    const parsed = TaskInput.safeParse(input);
+    if (!parsed.success) throw new UserError("Enter a value first.");
+    const { id, gap, value } = parsed.data;
+    const { store, workspace, role } = await session();
+    await store.answerTask(workspace, id, role, gap, value);
+    inBackground(store, workspace, id, "person");
+  });
+}
+
+/** Tries again after the models failed, or after a run died half way. */
+export async function retry(input: string) {
+  return attempt(async () => {
+    const id = Id.parse(input);
+    const { store, workspace } = await session();
+    inBackground(store, workspace, id, "arrived");
+  });
+}
+
+export async function runSample(input: string): Promise<{ error: string }> {
+  const { store, workspace } = await session();
+  let id: string;
+  try {
+    id = await store.openLive(workspace, { sampleId: Id.parse(input) });
+  } catch (error) {
+    if (error instanceof UserError) return { error: error.message };
+    throw error;
+  }
+  inBackground(store, workspace, id, "arrived");
+  redirect(`/cases/${id}`);
+}
+
+const MAX_FILES = 6;
+const MAX_TOTAL = 4 * 1024 * 1024;
+export async function sendOwn(_: { error: string } | null, form: FormData): Promise<{ error: string }> {
+  const text = (name: string, max: number) => String(form.get(name) ?? "").trim().slice(0, max);
+  const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
+  const insured = text("insured", 80);
+  if (!insured) return { error: "Add the name of the business." };
+  if (!files.length) return { error: "Attach at least one PDF or .xlsx file." };
+  if (files.length > MAX_FILES) return { error: `Attach up to ${MAX_FILES} files.` };
+  if (files.some((f) => !/\.(pdf|xlsx)$/i.test(f.name))) return { error: "Only PDF and .xlsx files can be read." };
+  if (new Set(files.map((f) => f.name)).size < files.length) return { error: "Two files have the same name. Rename one of them." };
+  if (files.reduce((n, f) => n + f.size, 0) > MAX_TOTAL) return { error: "The files are over 4 MB together. Try smaller ones." };
+  const { store, workspace } = await session();
+  let id: string;
+  try {
+    id = await store.openLive(workspace, {
+      mail: { from: "You, Demo broker", address: "you@broker.example", subject: `New submission: ${insured}`, body: text("message", 4000) || `Please find attached a submission for ${insured}.`, attachments: files.map((f) => f.name) },
+      files: await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))),
+    });
+  } catch (error) {
+    if (error instanceof UserError) return { error: error.message };
+    throw error;
+  }
+  inBackground(store, workspace, id, "arrived");
+  redirect(`/cases/${id}`);
 }

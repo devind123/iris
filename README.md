@@ -4,9 +4,16 @@ Iris prepares insurance submissions for an underwriter's decision. It is a demo 
 
 ## Status
 
-The platform works: inbox, My work, case pages, role switching, decisions, broker request approval and an append-only case record.
+Working: the inbox, live and recorded agent runs, uploads, My work, case pages with the broker's own documents, checks and lookups for assistants, decisions, broker request approval and an append-only case record.
 
-The **rules** and the **gap test** are real and work out every recommendation. The facts they use were read from the sample documents by hand, so screens carry a "Sample data" tag until the agents do the reading.
+Not built yet: the broker's reply page, the time view and the printable record.
+
+## The agents
+
+- **Case agent** (`src/agents/case-agent.ts`): wakes when a submission arrives or a person answers, picks one step at a time from four tools, saves and stops. It has no tool to quote, decline or refer. Code checks every step and refuses the ones that break the rules. If the models don't answer, plain code takes the standard steps, so no submission is lost.
+- **Document reader** (`reader.ts`), **broker writer** and **brief writer** (`helpers.ts`): one job and one short prompt each. A brief that contains a figure not in the file is thrown away.
+
+New visitors see a **recorded run** of each sample: a real run saved with `pnpm record`. "Run it live" sends the same email again. Live runs are limited per visitor and per day, because the AI service is free and has daily limits.
 
 ## How a file is judged
 
@@ -47,3 +54,4 @@ pnpm test && pnpm typecheck && pnpm lint
 - The inbox, outbox, policy system and property records are stand-ins. No real email is sent.
 - The role switcher is for the demo and is not a security control.
 - Each visitor gets a private workspace, held in a cookie.
+- A value found in the property records is used only after an assistant confirms it. On a scan, we also test the insured value with a hidden first digit.

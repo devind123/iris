@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 // The number goes up when the shape of stored cases changes, which gives visitors a fresh workspace.
-const WORKSPACE_COOKIE = "iris_ws2";
+const WORKSPACE_COOKIE = "iris_ws3";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 /** Gives every visitor a private workspace, so reviewers never see each other's changes. */

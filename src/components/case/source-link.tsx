@@ -3,9 +3,10 @@ import { cn } from "@/lib/utils";
 
 /** The value itself is the button: press it to see where it came from. */
 export function SourceLink({ source, selected, onSource, children }: {
-  source: SourceRef; selected: SourceRef; onSource: (ref: SourceRef) => void; children: React.ReactNode;
+  source: SourceRef | null; selected: SourceRef | null; onSource: (ref: SourceRef) => void; children: React.ReactNode;
 }) {
-  const on = source.doc === selected.doc && source.key === selected.key;
+  if (!source) return <span>{children}</span>;
+  const on = selected !== null && source.doc === selected.doc && source.key === selected.key;
   return (
     <button
       type="button" onClick={() => onSource(source)} aria-pressed={on} title={`Show in ${source.where}`}

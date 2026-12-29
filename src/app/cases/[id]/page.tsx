@@ -21,6 +21,7 @@ export default async function CasePage({ params, searchParams }: Props) {
       key={file.id}
       file={{ id: file.id, status: file.status, route: file.route, data: file.data, decision: file.decision }}
       role={role}
+      stalled={file.status === "working" && !(await store.isRunning(workspace, file.id))}
       initialTab={TABS.some((t) => t.id === tab) ? (tab as Tab) : "brief"}
       thread={thread.map((m) => ({ ...m, at: `${time(m.at)} ET` }))}
       events={events.map((e) => ({ ...e, at: `${time(e.at)} ET` }))}

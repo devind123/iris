@@ -1,5 +1,5 @@
 import { google } from "@ai-sdk/google";
-import { generateText, Output, type ModelMessage } from "ai";
+import { generateText, Output, type ModelMessage, type ToolSet } from "ai";
 import type { z } from "zod";
 
 /* Free-tier models. Each has its own daily limit, and the free tier is often
@@ -21,14 +21,14 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Thrown when no model answered. The case then goes to a person, never lost. */
 export class ModelsUnavailable extends Error {}
 
-/** Asks for structured data. Tries the given model, then the other, twice each. */
-export async function ask<T>({ purpose, schema, instructions, messages, trace, prefer = PRIMARY, only = false, reject }: {
-  purpose: string; schema: z.ZodType<T>; instructions: string; messages: ModelMessage[]; trace: Trace; prefer?: ModelId;
+type Shared = {
+  purpose: string; instructions: string; messages: ModelMessage[]; trace: Trace; prefer?: ModelId;
   /** Stay on this model, for a second read that has to be independent. */
   only?: boolean;
-  /** Says what is wrong with an answer that fits the schema but can't be right. */
-  reject?: (answer: T) => string | null;
-}): Promise<T> {
+};
+
+/** Tries the given model, then the other, twice each. */
+async function attempt<T>({ purpose, trace, prefer = PRIMARY, only = false }: Shared, run: (id: ModelId, signal: AbortSignal) => Promise<{ answer: T; tokens: number; problem: string | null }>): Promise<T> {
   const other: ModelId = prefer === PRIMARY ? SECOND : PRIMARY;
   const order = only ? [prefer, prefer, prefer] : [prefer, other, prefer, other];
   let last: unknown;
@@ -36,18 +36,39 @@ export async function ask<T>({ purpose, schema, instructions, messages, trace, p
     if (i > 0) await pause(only ? 1500 * i : i > 1 ? 2000 : 200);
     const start = Date.now();
     try {
-      const { output, usage } = await generateText({
-        model: google(id), instructions, messages, output: Output.object({ schema }), temperature: 0, maxRetries: 0, abortSignal: AbortSignal.timeout(TIMEOUT),
-      });
-      const problem = reject?.(output) ?? null;
-      trace.push({ purpose, model: id, ms: Date.now() - start, tokens: usage.totalTokens ?? 0, ok: !problem });
-      if (!problem) return output;
+      const { answer, tokens, problem } = await run(id, AbortSignal.timeout(TIMEOUT));
+      trace.push({ purpose, model: id, ms: Date.now() - start, tokens, ok: !problem });
+      if (!problem) return answer;
       last = new Error(problem);
-      continue;
     } catch (error) {
       last = error;
       trace.push({ purpose, model: id, ms: Date.now() - start, tokens: 0, ok: false });
     }
   }
   throw new ModelsUnavailable(`No model answered for "${purpose}"`, { cause: last });
+}
+
+/** Asks for structured data. */
+export function ask<T>({ schema, reject, ...shared }: Shared & {
+  schema: z.ZodType<T>;
+  /** Says what is wrong with an answer that fits the schema but can't be right. */
+  reject?: (answer: T) => string | null;
+}): Promise<T> {
+  return attempt(shared, async (id, abortSignal) => {
+    const { output, usage } = await generateText({
+      model: google(id), instructions: shared.instructions, messages: shared.messages, output: Output.object({ schema }), temperature: 0, maxRetries: 0, abortSignal,
+    });
+    return { answer: output, tokens: usage.totalTokens ?? 0, problem: reject?.(output) ?? null };
+  });
+}
+
+/** Lets the model pick exactly one tool. The caller decides whether to run it. */
+export function choose({ tools, ...shared }: Shared & { tools: ToolSet }): Promise<{ tool: string; input: unknown }> {
+  return attempt(shared, async (id, abortSignal) => {
+    const { toolCalls, usage } = await generateText({
+      model: google(id), instructions: shared.instructions, messages: shared.messages, tools, toolChoice: "required", temperature: 0, maxRetries: 0, abortSignal,
+    });
+    const call = toolCalls[0];
+    return { answer: { tool: call?.toolName ?? "", input: call?.input }, tokens: usage.totalTokens ?? 0, problem: !call ? "No tool was chosen" : call.invalid ? "The tool was called with bad input" : null };
+  });
 }

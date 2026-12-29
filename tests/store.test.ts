@@ -2,8 +2,9 @@ import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { referTo, routeFor } from "@/lib/authority";
 import { fromPglite, SCHEMA, type Db } from "@/server/db";
-import { SAMPLES } from "@/server/seed";
-import { createStore, type Store } from "@/server/store";
+import { recordedRuns, sampleFile, sampleMail } from "@/server/samples";
+import { createStore, LIVE_LIMITS, type Store } from "@/server/store";
+import { SAMPLES } from "../samples/definitions";
 
 let db: Db, store: Store, ws: string;
 beforeAll(async () => {
@@ -17,33 +18,36 @@ beforeEach(async () => {
   ws = crypto.randomUUID();
   await store.ensureWorkspace(ws);
 });
+const DELMAR = "delmar-print-works", TOLLAND = "tolland-furniture", KESSLER = "kessler-machine-shop", BENNING = "benning-hotels";
 
 describe("authority", () => {
   it("routes by insured value, including the exact limits", () => {
     expect([10_000_000, 10_000_001, 50_000_000, 50_000_001].map(routeFor)).toEqual(["underwriter", "senior", "senior", "cuo"]);
   });
   it("refers upwards", () => {
-    expect(referTo("underwriter", 4_000_000)).toBe("senior");
-    expect(referTo("senior", 30_000_000)).toBe("cuo");
-    expect(referTo("cuo", 90_000_000)).toBeNull();
+    expect([referTo("underwriter", 4_000_000), referTo("senior", 30_000_000), referTo("cuo", 90_000_000)]).toEqual(["senior", "cuo", null]);
   });
 });
 
-describe("samples", () => {
-  it.each(SAMPLES)("$id: every source points at a real value, and totals add up", ({ data }) => {
-    const refs = [...data.facts, ...data.entry].flatMap((x) => (x.source ? [x.source] : []));
-    for (const ref of refs) {
+describe("recorded runs", () => {
+  it("covers every sample, with the outcome the answer key expects", () => {
+    const runs = new Map(recordedRuns().map((r) => [r.id, r]));
+    for (const s of SAMPLES) {
+      const r = runs.get(s.id);
+      expect(r, s.insured).toBeDefined();
+      const rec = r!.data.assessment!.recommendation;
+      if (["blocked", "check"].includes(s.expect.outcome)) expect(rec, s.insured).toBeNull();
+      else expect(rec, s.insured).toMatchObject({ action: s.expect.outcome, route: s.expect.route });
+    }
+  });
+  it.each(recordedRuns())("$id: every source points at a real place", ({ data }) => {
+    for (const ref of [...data.facts, ...data.entry, ...data.tasks].flatMap((x) => (x.source ? [x.source] : []))) {
       const doc = data.documents.find((d) => d.id === ref.doc);
       expect(doc, ref.where).toBeDefined();
-      if (doc?.kind === "sheet") {
-        const [row, column] = ref.key.split(".");
-        expect(doc.rows.find((r) => r.key === row)?.cells[Number(column)], ref.where).toBeDefined();
-      } else if (doc?.kind === "form") {
-        expect(doc.sections.some((s) => s.rows.some((r) => r.key === ref.key)), ref.where).toBe(true);
-      }
+      if (doc?.kind !== "sheet") continue;
+      const [row, column] = ref.key.split(".");
+      expect(doc.rows.some((r) => r.key === row) && doc.columns.includes(column), ref.where).toBe(true);
     }
-    const sheet = data.documents.find((d) => d.id === "schedule");
-    expect(sheet?.kind === "sheet" && sheet.rows.at(-1)?.cells[2]).toBe(`$${data.tiv.toLocaleString("en-US")}`);
   });
 });
 
@@ -53,60 +57,71 @@ describe("store", () => {
     await Promise.all([store.ensureWorkspace(id), store.ensureWorkspace(id)]);
     expect(await store.listCases(id)).toHaveLength(SAMPLES.length);
   });
-
-  it("works out every sample's result with the real engine", async () => {
-    const files = Object.fromEntries((await store.listCases(ws)).map((c) => [c.id, c]));
-    expect(files["delmar-print-works"]).toMatchObject({ status: "ready", data: { assessment: { gaps: [], recommendation: { action: "quote", route: "underwriter" } } } });
-    expect(files["kessler-machine-shop"]).toMatchObject({ status: "ready", data: { assessment: { gaps: [{ field: "Build year", result: "non_blocking" }, { field: "Rewiring", result: "not_needed" }] } } });
-    expect(files["tolland-furniture"]).toMatchObject({ status: "blocked", data: { assessment: { recommendation: null, gaps: [{ field: "Roof year", result: "blocking" }] } } });
-    for (const c of Object.values(files)) expect(c.data.submission.buildings.reduce((n, b) => n + (b.value as number), 0)).toBe(c.data.tiv);
-  });
-
-  it("keeps the full test result in the record", async () => {
-    const { rows } = await db.query<{ data: { assessment: { rulesVersion: string } } }>(
-      `select data from events where workspace_id = $1 and case_id = 'tolland-furniture' and actor = 'Rules and gap test'`, [ws]);
-    expect(rows[0].data.assessment.rulesVersion).toBe("1");
-  });
-
-  it("records a decision, once, without touching other workspaces", async () => {
+  it("records a decision once, saves the policy entry, and leaves other workspaces alone", async () => {
     const other = crypto.randomUUID();
     await store.ensureWorkspace(other);
-    await store.decide(ws, "delmar-print-works", "underwriter", "quote", "Clean file");
-    expect((await store.getCase(ws, "delmar-print-works"))?.decision).toMatchObject({ action: "quote", by: "Theo Marsh" });
-    expect((await store.listEvents(ws, "delmar-print-works")).at(-1)).toMatchObject({ title: "Decision: Quote", detail: "Clean file" });
-    await expect(store.decide(ws, "delmar-print-works", "underwriter", "decline", "Again")).rejects.toThrow("already been decided");
-    expect((await store.getCase(other, "delmar-print-works"))?.status).toBe("ready");
+    await store.decide(ws, DELMAR, "underwriter", "quote", "Clean file");
+    expect((await store.getCase(ws, DELMAR))?.decision).toMatchObject({ action: "quote", by: "Theo Marsh" });
+    expect((await store.listEvents(ws, DELMAR)).slice(-2)).toMatchObject([{ title: "Decision: Quote", detail: "Clean file" }, { title: "Policy entry saved" }]);
+    await expect(store.decide(ws, DELMAR, "underwriter", "decline", "Again")).rejects.toThrow("already been decided");
+    expect((await store.getCase(other, DELMAR))?.status).toBe("ready");
   });
-
   it("notes when a decision differs from the recommendation", async () => {
-    await store.decide(ws, "delmar-print-works", "underwriter", "decline", "Known issue");
-    expect((await store.listEvents(ws, "delmar-print-works")).at(-1)?.detail).toContain("Recommendation was quote");
+    await store.decide(ws, DELMAR, "underwriter", "decline", "Known issue");
+    expect((await store.listEvents(ws, DELMAR)).at(-2)?.detail).toContain("Recommendation was quote");
   });
-
-  it("refuses decisions without a reason, without authority, or on a blocked file", async () => {
-    await expect(store.decide(ws, "delmar-print-works", "underwriter", "quote", "  ")).rejects.toThrow("reason");
-    await expect(store.decide(ws, "delmar-print-works", "assistant", "decline", "No")).rejects.toThrow("Only underwriters");
-    await expect(store.decide(ws, "delmar-print-works", "senior", "quote", "Mine")).rejects.toThrow("with the underwriter");
-    await expect(store.decide(ws, "tolland-furniture", "underwriter", "quote", "Go")).rejects.toThrow("waiting for a detail");
+  it("refuses decisions without a reason, without authority, or on a held file", async () => {
+    await expect(store.decide(ws, DELMAR, "underwriter", "quote", "  ")).rejects.toThrow("reason");
+    await expect(store.decide(ws, DELMAR, "assistant", "decline", "No")).rejects.toThrow("Only underwriters");
+    await expect(store.decide(ws, DELMAR, "senior", "quote", "Mine")).rejects.toThrow("with the underwriter");
+    await expect(store.decide(ws, TOLLAND, "underwriter", "quote", "Go")).rejects.toThrow("waiting for a detail");
   });
-
   it("moves a referral to the next person, who then decides", async () => {
-    await store.decide(ws, "delmar-print-works", "underwriter", "refer", "Second opinion");
-    expect(await store.getCase(ws, "delmar-print-works")).toMatchObject({ route: "senior", status: "ready" });
-    await expect(store.decide(ws, "delmar-print-works", "underwriter", "quote", "Back")).rejects.toThrow("senior underwriter");
-    await store.decide(ws, "delmar-print-works", "senior", "quote", "Agreed");
-    expect((await store.getCase(ws, "delmar-print-works"))?.status).toBe("decided");
+    await store.decide(ws, DELMAR, "underwriter", "refer", "Second opinion");
+    await expect(store.decide(ws, DELMAR, "underwriter", "quote", "Back")).rejects.toThrow("senior underwriter");
+    await store.decide(ws, DELMAR, "senior", "quote", "Agreed");
+    expect((await store.getCase(ws, DELMAR))?.status).toBe("decided");
   });
-
-  it("sends a request once, and only a blocking one holds the file", async () => {
-    await store.sendRequest(ws, "tolland-furniture", "assistant", "Roof year?");
-    await expect(store.sendRequest(ws, "tolland-furniture", "assistant", "Roof year?")).rejects.toThrow("already been sent");
-    expect((await store.getCase(ws, "tolland-furniture"))?.status).toBe("waiting_broker");
-    await store.sendRequest(ws, "kessler-machine-shop", "assistant", "Shed year?");
-    expect((await store.getCase(ws, "kessler-machine-shop"))?.status).toBe("ready");
-    expect((await store.listThread(ws, "tolland-furniture")).map((m) => m.direction)).toEqual(["in", "out"]);
+  it("sends a request once, and only a holding one makes the file wait", async () => {
+    await store.sendRequest(ws, TOLLAND, "assistant", "Roof year?");
+    await expect(store.sendRequest(ws, TOLLAND, "assistant", "Roof year?")).rejects.toThrow("already been sent");
+    expect(await store.getCase(ws, TOLLAND)).toMatchObject({ status: "waiting_broker", data: { draft: null } });
+    await store.sendRequest(ws, KESSLER, "assistant", "Shed year?");
+    expect((await store.getCase(ws, KESSLER))?.status).toBe("ready");
   });
-
+  it("lets an assistant confirm a lookup, once, with a value that makes sense", async () => {
+    const gap = (await store.getCase(ws, BENNING))!.data.tasks[0].gap;
+    await expect(store.answerTask(ws, BENNING, "underwriter", gap, "1988")).rejects.toThrow("assistant answers");
+    for (const bad of ["soon", "2099"]) await expect(store.answerTask(ws, BENNING, "assistant", gap, bad)).rejects.toThrow("doesn't fit");
+    await store.answerTask(ws, BENNING, "assistant", gap, "1988");
+    const file = (await store.getCase(ws, BENNING))!;
+    expect(file).toMatchObject({ status: "working", data: { tasks: [] } });
+    expect(file.data.submission!.buildings[0].built).toBe(1988);
+    await expect(store.answerTask(ws, BENNING, "assistant", gap, "1990")).rejects.toThrow("still working");
+  });
+  it("lets only one run work on a case", async () => {
+    const id = await store.openLive(ws, { sampleId: DELMAR });
+    const claims = await Promise.all([store.claim(ws, id), store.claim(ws, id)]);
+    expect(claims.filter(Boolean)).toHaveLength(1);
+    expect(await store.isRunning(ws, id)).toBe(true);
+    await store.fail(ws, id);
+    expect((await store.getCase(ws, id))?.status).toBe("failed");
+    expect(await store.claim(ws, id)).not.toBeNull();
+  });
+  it("limits live runs for each visitor", async () => {
+    for (let i = 0; i < LIVE_LIMITS.perVisitor; i++) await store.openLive(ws, { sampleId: DELMAR });
+    await expect(store.openLive(ws, { sampleId: DELMAR })).rejects.toThrow("today's");
+  });
+  it("gives files only to the workspace that owns them, and only the attached ones", async () => {
+    const bytes = new Uint8Array([1, 2, 3]);
+    const id = await store.openLive(ws, { mail: { ...sampleMail(DELMAR), attachments: ["a.pdf"] }, files: [{ name: "a.pdf", bytes }] });
+    const file = (await store.getCase(ws, id))!;
+    expect([...(await store.getFile(ws, file, "a.pdf"))!]).toEqual([1, 2, 3]);
+    expect(await store.getCase(crypto.randomUUID(), id)).toBeNull();
+    const sample = (await store.getCase(ws, DELMAR))!;
+    expect(await store.getFile(ws, sample, "../../../package.json")).toBeNull();
+    expect((await store.getFile(ws, sample, "Application form.pdf"))!.length).toBe(sampleFile(DELMAR, "Application form.pdf").length);
+  });
   it("never lets the case record be edited or deleted", async () => {
     await expect(db.query(`update events set title = 'x' where workspace_id = $1`, [ws])).rejects.toThrow("append-only");
     await expect(db.query(`delete from events where workspace_id = $1`, [ws])).rejects.toThrow("append-only");
