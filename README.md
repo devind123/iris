@@ -31,6 +31,12 @@ pnpm test && pnpm typecheck && pnpm lint
 
 `samples/definitions.ts` describes nine invented submissions and their answer key. `pnpm samples` turns them into the PDFs and spreadsheets in `samples/files`, laid out differently for each of five brokers. They include a poor scan, documents that disagree, a covering note that contradicts the claims history, and hidden text that tries to give the AI orders.
 
+## The document reader
+
+`src/agents/reader.ts` uses free Gemini Flash-Lite models. The model finds values and points to the line each one is on; code copies, converts and checks them. A value that isn't on that line is marked uncertain and never used as a fact. Spreadsheet rows are copied by code, and the model only says which column is which. Scans are read by two models separately, and only what both agree on counts.
+
+`pnpm evaluate` reads all nine samples with the real models and compares them with the answer key. The latest run is in `samples/results.json`. The reader was built and tuned against these same nine files, so this score says little about unfamiliar documents. It needs `GOOGLE_GENERATIVE_AI_API_KEY` in `.env.local`.
+
 ## Assumptions
 
 - The client gave us the authority limits ($10M, $50M) and the "refer any appetite exception" rule. Every other appetite rule is ours, written for the demo, including the general liability revenue limit.
