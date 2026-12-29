@@ -105,7 +105,8 @@ async function open(): Promise<Db> {
     return fromPglite(lite);
   }
   const { Pool } = await import("pg");
-  const pool = new Pool({ connectionString: url, max: 5 });
+  // Always check the server's certificate, whatever the address asks for.
+  const pool = new Pool({ connectionString: url.replace(/sslmode=(prefer|require|verify-ca)\b/, "sslmode=verify-full"), max: 5 });
   // One instance at a time creates the schema, so parallel cold starts don't collide.
   await pool.query(`begin; select pg_advisory_xact_lock(4747); ${SCHEMA} commit;`);
   return {

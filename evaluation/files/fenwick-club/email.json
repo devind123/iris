@@ -1,0 +1,9 @@
+{
+  "from": "Sam Whitlock, Whitlock Brokers",
+  "address": "sam@whitlock.example",
+  "subject": "Fenwick Hospitality Group submission",
+  "body": "Hello,\n\nHospitality risk in Memphis, please see attached.\n\nSam Whitlock\nWhitlock Brokers",
+  "attachments": [
+    "Submission pack.pdf"
+  ]
+}

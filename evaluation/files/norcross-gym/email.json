@@ -1,0 +1,11 @@
+{
+  "from": "Sam Whitlock, Whitlock Brokers",
+  "address": "sam@whitlock.example",
+  "subject": "Norcross Fitness Centers submission",
+  "body": "Hello,\n\nNorcross Fitness, two gyms in Boise.\n\nSam Whitlock\nWhitlock Brokers",
+  "attachments": [
+    "Proposal.pdf",
+    "Premises list.pdf",
+    "Loss run.pdf"
+  ]
+}

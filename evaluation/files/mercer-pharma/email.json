@@ -1,0 +1,11 @@
+{
+  "from": "Sam Whitlock, Whitlock Brokers",
+  "address": "sam@whitlock.example",
+  "subject": "Mercer Packaging Corp. submission",
+  "body": "Hello,\n\nMercer Packaging. SOV is in $000s.\n\nSam Whitlock\nWhitlock Brokers",
+  "attachments": [
+    "Proposal.pdf",
+    "Property schedule.xlsx",
+    "Loss run.pdf"
+  ]
+}

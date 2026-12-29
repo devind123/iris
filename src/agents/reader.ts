@@ -9,6 +9,9 @@ import { ask, PRIMARY, SECOND, type Trace } from "./models";
    copies, converts and checks them: a value that isn't on the line the model
    points to is never used as a fact. */
 
+/** A year in a rewiring column means it was done then. */
+const toRewired = (raw: string) => toYes(raw) ?? (toYear(raw) !== null ? true : null);
+
 export type Source = { doc: string; line: number; column?: string; box?: Box };
 export type Discrepancy = { about: string; text: string; sources: Source[] };
 export type Reading = {
@@ -81,6 +84,12 @@ export function toNumber(raw: string): number | null {
   if (!m) return null;
   const by = /^m/i.test(m[2] ?? "") ? 1_000_000 : m[2] ? 1000 : 1;
   return Math.round(Number(m[1]) * by);
+}
+/** How many dollars one unit stands for, when a heading says "$000" or "in millions". */
+export function unitOf(text: string): number {
+  if (/\$\s?0{3}s?\b|\(\s*\$?\s?0?0{3}'?s?\s*\)|\bin\s+(us\s*)?\$?\s?(0{3}'?s?|thousands)\b|\$\s?k\b|\(\s*k\s*\)|\bthousands\b/i.test(text)) return 1000;
+  if (/\(\s*\$\s?m(illions?)?\s*\)|\bin\s+\$?\s?millions\b/i.test(text)) return 1_000_000;
+  return 1;
 }
 export function toYear(raw: string): number | null {
   const y = raw.match(/\b(1[89]\d\d|20\d\d)\b/);
@@ -161,6 +170,29 @@ export async function readSubmission(input: { received: string; email: { from: s
     const near = doc && "lines" in doc ? doc.lines.filter((l) => flat(l.text).includes(flat(raw))) : [];
     return near.length === 1 && doc ? { doc: doc.id, line: near[0].n } : null;
   };
+  /** In a printed table a cell can wrap, so its later words may sit on the next two lines. Its number must not. */
+  const verifiedCell = (raw: string, ref: string) => {
+    const whole = verified(raw, ref);
+    if (whole) return whole;
+    const { doc, line } = locate(all, ref);
+    if (!doc || !("lines" in doc)) return null;
+    const from = doc.lines.findIndex((l) => l.n === line);
+    if (from < 0) return null;
+    const own = flat(doc.lines[from].text);
+    const near = flat(doc.lines.slice(from, from + 3).map((l) => l.text).join(" "));
+    const words = raw.split(/\s+/).map(flat).filter(Boolean);
+    const isAmount = (w: string) => /^\$?\d{1,3}(,\d{3})+$/.test(w);
+    return words.length > 1 && words.every((w) => (isAmount(w) ? own : near).includes(w)) && own.includes(words[0]) ? { doc: doc.id, line } : null;
+  };
+  /** A row that wraps covers several lines. Its first line is the one with the name on it. */
+  const rowOf = (name: string, ref: string) => {
+    const { doc, line } = locate(all, ref);
+    if (!doc || !("lines" in doc)) return ref;
+    const at = doc.lines.findIndex((l) => l.n === line);
+    const first = flat(name.split(/\s+/)[0]);
+    const hit = [at, at - 1, at - 2, at + 1].find((i) => doc.lines[i] && first && flat(doc.lines[i].text).includes(first));
+    return hit === undefined ? ref : `${doc.id}:${doc.lines[hit].n}`;
+  };
   const field = <V,>(id: string, f: z.infer<typeof found>, parse: (raw: string) => V | null): Maybe<V> => {
     if (!f) return MISSING;
     const source = verified(f.raw, f.at);
@@ -172,7 +204,7 @@ export async function readSubmission(input: { received: string; email: { from: s
   const reading: Reading = { submission: null as never, business: null, sources, addresses: {}, discrepancies: [], instructions: [], unreadable: [] };
   const fromScans = scans.flatMap((d, i) => fromScan(d, scanned[i], reading));
   // A letter that only mentions the building in the scan is not a second building.
-  const onPages = fromPages({ ...x, buildings: x.buildings.filter((b) => b.value || !fromScans.length) }, verified, reading);
+  const onPages = fromPages({ ...x, buildings: x.buildings.filter((b) => b.value || !fromScans.length) }, verifiedCell, rowOf, reading);
   const buildings = [...fromSheet(x, all, reading), ...onPages, ...fromScans];
   applyRemarks({ ...x, remarks: [...x.remarks, ...overlooked(x, all)] }, buildings, verified, reading);
 
@@ -218,6 +250,16 @@ function fromSheet(x: Extraction, docs: ReadDoc[], reading: Reading): Building[]
   if (!s || doc?.kind !== "sheet") return [];
   const c = s.columns;
   const uses = new Set(s.warehouseUses.map(flat));
+  // Schedules are often in thousands, and only a heading or the email says so.
+  const heading = [...doc.cells].filter(([n]) => n < s.headerLine).flatMap(([, row]) => Object.values(row));
+  const title = c.value ? (doc.cells.get(s.headerLine)?.[c.value.toUpperCase()] ?? "") : "";
+  const mail = docs.find((d) => d.id === "email");
+  const unit = [title, heading.join(" "), mail && "lines" in mail ? mail.lines.map((l) => l.text).join(" ") : ""].map(unitOf).find((u) => u > 1) ?? 1;
+  const amounts = [...doc.cells].filter(([n]) => n > s.headerLine).map(([, row]) => toNumber((c.value && row[c.value.toUpperCase()]) || "") ?? 0);
+  // No heading says so, but not one building is worth even $25,000: it may well be thousands.
+  const doubtful = unit === 1 && Math.max(0, ...amounts) > 0 && Math.max(...amounts) < 25_000;
+  const toValue = (raw: string) => { const n = toNumber(raw); return n === null ? null : n * unit; };
+  const doubt = (v: Maybe<number>): Maybe<number> => (doubtful && !isUnknown(v) ? { unknown: "uncertain", readings: [v, v * 1000], evidence: `${doc.name}, whose values may be in thousands` } : v);
   const out: Building[] = [];
   for (const [n, row] of doc.cells) {
     if (n <= s.headerLine) continue;
@@ -235,8 +277,8 @@ function fromSheet(x: Extraction, docs: ReadDoc[], reading: Reading): Building[]
     const place = [text(c.address), text(c.name)].map(toState).find(Boolean);
     out.push({
       id, name: label, state: c.state ? get("state", c.state, String) : (place ?? MISSING),
-      value: get("value", c.value, toNumber), built: get("built", c.built, toYear), roofYear: get("roofYear", c.roofYear, toYear), area: get("area", c.area, toNumber),
-      sprinklers: get("sprinklers", c.sprinklers, toYes), rewired: get("rewired", c.rewired, (raw) => toYes(raw) ?? (toYear(raw) !== null ? true : null)),
+      value: doubt(get("value", c.value, toValue)), built: get("built", c.built, toYear), roofYear: get("roofYear", c.roofYear, toYear), area: get("area", c.area, toNumber),
+      sprinklers: get("sprinklers", c.sprinklers, toYes), rewired: get("rewired", c.rewired, toRewired),
       warehouse: uses.has(flat(text(c.use) || label)),
     });
     if (!c.state && place) reading.sources[`buildings.${id}.state`] = { doc: doc.id, line: n, column: (toState(text(c.address)) ? c.address : c.name) ?? undefined };
@@ -244,27 +286,29 @@ function fromSheet(x: Extraction, docs: ReadDoc[], reading: Reading): Building[]
   // If the sheet states a total, our copy has to add up to it.
   const sum = out.reduce((t, b) => t + (isUnknown(b.value) ? 0 : b.value), 0);
   const total = [...doc.cells].find(([n, row]) => n > s.headerLine && Object.values(row).some((v) => /^(grand )?total/i.test(v)));
-  const stated = total && c.value ? toNumber(total[1][c.value.toUpperCase()] ?? "") : null;
-  if (total && stated !== null && stated !== sum) {
+  const stated = total && c.value ? toValue(total[1][c.value.toUpperCase()] ?? "") : null;
+  if (unit > 1) reading.discrepancies.push({ about: "Units", text: `The schedule gives values in ${unit === 1000 ? "thousands" : "millions"} of dollars. Iris converted them.`, sources: c.value ? [{ doc: doc.id, line: s.headerLine, column: c.value.toUpperCase() }] : [] });
+  if (total && stated !== null && stated !== sum && !doubtful) {
     reading.discrepancies.push({ about: "Total insured value", text: `The schedule states a total of $${stated.toLocaleString("en-US")}, but its locations add up to $${sum.toLocaleString("en-US")}.`, sources: [{ doc: doc.id, line: total[0], column: c.value!.toUpperCase() }] });
   }
   return out;
 }
 
-function fromPages(x: Extraction, verified: (raw: string, ref: string) => Source | null, reading: Reading): Building[] {
+function fromPages(x: Extraction, verified: (raw: string, ref: string) => Source | null, rowOf: (name: string, ref: string) => string, reading: Reading): Building[] {
   if (x.schedule) return [];
   return x.buildings.map((b, i) => {
     const id = `p${i + 1}`;
+    const row = rowOf(b.name, b.at);
     const get = <V,>(key: string, raw: string | null, parse: (raw: string) => V | null): Maybe<V> => {
       if (!raw) return MISSING;
-      const source = verified(raw, b.at);
+      const source = verified(raw, row);
       if (source) reading.sources[`buildings.${id}.${key}`] = source;
       return (source ? parse(raw) : null) ?? { unknown: "uncertain" };
     };
     reading.addresses[id] = b.address ?? "";
     return {
       id, name: b.name, state: get("state", b.address, toState), value: get("value", b.value, toNumber), built: get("built", b.built, toYear), roofYear: get("roofYear", b.roofYear, toYear),
-      area: get("area", b.area, toNumber), sprinklers: get("sprinklers", b.sprinklers, toYes), rewired: get("rewired", b.rewired, toYes), warehouse: b.isWarehouse,
+      area: get("area", b.area, toNumber), sprinklers: get("sprinklers", b.sprinklers, toYes), rewired: get("rewired", b.rewired, toRewired), warehouse: b.isWarehouse,
     };
   });
 }

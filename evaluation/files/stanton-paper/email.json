@@ -1,0 +1,10 @@
+{
+  "from": "Sam Whitlock, Whitlock Brokers",
+  "address": "sam@whitlock.example",
+  "subject": "Stanton Paper Goods submission",
+  "body": "Hello,\n\nStanton Paper Goods. Loss runs to follow from the current carrier.\n\nSam Whitlock\nWhitlock Brokers",
+  "attachments": [
+    "Proposal.pdf",
+    "Premises list.pdf"
+  ]
+}

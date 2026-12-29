@@ -1,0 +1,11 @@
+{
+  "from": "Sam Whitlock, Whitlock Brokers",
+  "address": "sam@whitlock.example",
+  "subject": "Ibsen Eye Clinic PLLC submission",
+  "body": "Hello,\n\nIbsen Eye Clinic. No claims to report in the period.\n\nSam Whitlock\nWhitlock Brokers",
+  "attachments": [
+    "Proposal.pdf",
+    "Premises list.pdf",
+    "Loss run.pdf"
+  ]
+}

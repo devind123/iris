@@ -1,0 +1,11 @@
+{
+  "from": "Sam Whitlock, Whitlock Brokers",
+  "address": "sam@whitlock.example",
+  "subject": "Corwin Carpets LLC submission",
+  "body": "Hello,\n\nCorwin Carpets for your review, nil claims.\n\nSam Whitlock\nWhitlock Brokers",
+  "attachments": [
+    "Proposal.pdf",
+    "Property schedule.xlsx",
+    "Loss run.pdf"
+  ]
+}

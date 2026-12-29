@@ -1,0 +1,11 @@
+{
+  "from": "Sam Whitlock, Whitlock Brokers",
+  "address": "sam@whitlock.example",
+  "subject": "Holloway Book Distributors submission",
+  "body": "Hello,\n\nHolloway Books, one big shed in Edison.\n\nSam Whitlock\nWhitlock Brokers",
+  "attachments": [
+    "Proposal.pdf",
+    "SOV.xlsx",
+    "Loss run.pdf"
+  ]
+}

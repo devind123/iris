@@ -1,0 +1,11 @@
+{
+  "from": "Sam Whitlock, Whitlock Brokers",
+  "address": "sam@whitlock.example",
+  "subject": "Orchard Hill Cider Press submission",
+  "body": "Hello,\n\nOrchard Hill Cider, nil losses.\n\nSam Whitlock\nWhitlock Brokers",
+  "attachments": [
+    "Proposal.pdf",
+    "Locations.xlsx",
+    "Loss run.pdf"
+  ]
+}

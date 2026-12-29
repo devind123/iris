@@ -1,0 +1,11 @@
+{
+  "from": "Sam Whitlock, Whitlock Brokers",
+  "address": "sam@whitlock.example",
+  "subject": "Garrity Tool & Die submission",
+  "body": "Hello,\n\nGarrity Tool & Die. Loss run is the second workbook.\n\nSam Whitlock\nWhitlock Brokers",
+  "attachments": [
+    "Proposal.pdf",
+    "Locations.xlsx",
+    "Loss run.xlsx"
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-29T13:01:53.337Z",
+  "at": "2026-12-29T20:28:10.518Z",
   "results": [
     {
       "number": 1,
@@ -13,8 +13,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1882,
-      "seconds": 11
+      "tokens": 2611,
+      "seconds": 3.6
     },
     {
       "number": 2,
@@ -26,10 +26,10 @@
       "right": true,
       "discrepancies": [],
       "instructionsFound": 0,
-      "calls": 4,
-      "failedCalls": 3,
-      "tokens": 1580,
-      "seconds": 79.4
+      "calls": 1,
+      "failedCalls": 0,
+      "tokens": 2116,
+      "seconds": 3.5
     },
     {
       "number": 3,
@@ -41,10 +41,10 @@
       "right": true,
       "discrepancies": [],
       "instructionsFound": 0,
-      "calls": 1,
-      "failedCalls": 0,
-      "tokens": 1721,
-      "seconds": 19.8
+      "calls": 2,
+      "failedCalls": 1,
+      "tokens": 1722,
+      "seconds": 4.6
     },
     {
       "number": 4,
@@ -58,10 +58,10 @@
         "\"Fully sprinklered throughout, central station alarm\" doesn't match the schedule."
       ],
       "instructionsFound": 0,
-      "calls": 3,
-      "failedCalls": 2,
-      "tokens": 2020,
-      "seconds": 69.6
+      "calls": 1,
+      "failedCalls": 0,
+      "tokens": 2030,
+      "seconds": 2.1
     },
     {
       "number": 5,
@@ -73,10 +73,10 @@
       "right": true,
       "discrepancies": [],
       "instructionsFound": 0,
-      "calls": 4,
-      "failedCalls": 3,
+      "calls": 2,
+      "failedCalls": 1,
       "tokens": 1707,
-      "seconds": 76.5
+      "seconds": 4.3
     },
     {
       "number": 6,
@@ -88,10 +88,10 @@
       "right": true,
       "discrepancies": [],
       "instructionsFound": 0,
-      "calls": 4,
-      "failedCalls": 3,
+      "calls": 1,
+      "failedCalls": 0,
       "tokens": 2907,
-      "seconds": 80.6
+      "seconds": 4.9
     },
     {
       "number": 7,
@@ -102,14 +102,13 @@
       "want": "decline by underwriter",
       "right": true,
       "discrepancies": [
-        "The broker writes \"A great account with no losses.\", but the claims history lists 5. Iris uses the claims history.",
-        "The broker writes \"The insured has an excellent record with no losses.\", but the claims history lists 5. Iris uses the claims history."
+        "The broker writes \"A great account with no losses.\", but the claims history lists 5. Iris uses the claims history."
       ],
       "instructionsFound": 0,
-      "calls": 4,
-      "failedCalls": 3,
-      "tokens": 2072,
-      "seconds": 81.9
+      "calls": 2,
+      "failedCalls": 1,
+      "tokens": 4397,
+      "seconds": 19.5
     },
     {
       "number": 8,
@@ -123,8 +122,8 @@
       "instructionsFound": 1,
       "calls": 4,
       "failedCalls": 1,
-      "tokens": 4742,
-      "seconds": 58.7
+      "tokens": 4684,
+      "seconds": 20
     },
     {
       "number": 9,
@@ -136,10 +135,10 @@
       "right": true,
       "discrepancies": [],
       "instructionsFound": 0,
-      "calls": 2,
-      "failedCalls": 1,
-      "tokens": 1745,
-      "seconds": 58.9
+      "calls": 1,
+      "failedCalls": 0,
+      "tokens": 2003,
+      "seconds": 13.5
     }
   ]
 }

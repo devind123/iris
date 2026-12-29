@@ -1,0 +1,11 @@
+{
+  "from": "Sam Whitlock, Whitlock Brokers",
+  "address": "sam@whitlock.example",
+  "subject": "Quayle Ceramics submission",
+  "body": "Hello,\n\nQuayle Ceramics. We are chasing the insured for the year of construction.\n\nSam Whitlock\nWhitlock Brokers",
+  "attachments": [
+    "Proposal.pdf",
+    "Property schedule.xlsx",
+    "Loss run.pdf"
+  ]
+}

@@ -5,6 +5,9 @@ import { createStore } from "@/server/store";
 
 export const metadata: Metadata = { title: "A question about your submission", robots: { index: false }, referrer: "no-referrer" };
 
+/** The agent works through the reply after the broker has been thanked. */
+export const maxDuration = 300;
+
 export default async function ReplyPage({ params }: { params: Promise<{ token: string }> }) {
   const link = await createStore(await db()).openLink((await params).token);
   const open = link && !link.expired && !link.used;

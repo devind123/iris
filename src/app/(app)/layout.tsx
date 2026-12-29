@@ -2,6 +2,9 @@ import { Rail } from "@/components/shell/rail";
 import { needsRole } from "@/lib/work";
 import { session } from "@/server/session";
 
+/** Agent runs carry on after the page has answered, for up to five minutes. */
+export const maxDuration = 300;
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { store, workspace, role } = await session();
   const cases = await store.listCases(workspace);

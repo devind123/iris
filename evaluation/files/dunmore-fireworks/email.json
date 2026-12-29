@@ -1,0 +1,9 @@
+{
+  "from": "Sam Whitlock, Whitlock Brokers",
+  "address": "sam@whitlock.example",
+  "subject": "Dunmore Display Company submission",
+  "body": "Hello,\n\nNew account: Dunmore, display contractors in Ohio.\n\nSam Whitlock\nWhitlock Brokers",
+  "attachments": [
+    "Submission pack.pdf"
+  ]
+}

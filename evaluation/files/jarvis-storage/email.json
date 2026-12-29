@@ -1,0 +1,11 @@
+{
+  "from": "Sam Whitlock, Whitlock Brokers",
+  "address": "sam@whitlock.example",
+  "subject": "Jarvis Archive Storage submission",
+  "body": "Hello,\n\nJarvis Archive for May 3.\n\nSam Whitlock\nWhitlock Brokers",
+  "attachments": [
+    "Proposal.pdf",
+    "Locations.xlsx",
+    "Loss run.pdf"
+  ]
+}

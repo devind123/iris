@@ -1,0 +1,9 @@
+{
+  "from": "Sam Whitlock, Whitlock Brokers",
+  "address": "sam@whitlock.example",
+  "subject": "Larkin Marine Outfitters submission",
+  "body": "Hello,\n\nLarkin Marine, two shops on the Gulf.\n\nSam Whitlock\nWhitlock Brokers",
+  "attachments": [
+    "Submission pack.pdf"
+  ]
+}

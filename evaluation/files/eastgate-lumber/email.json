@@ -1,0 +1,11 @@
+{
+  "from": "Sam Whitlock, Whitlock Brokers",
+  "address": "sam@whitlock.example",
+  "subject": "Eastgate Lumber Mills submission",
+  "body": "Hello,\n\nEastgate Lumber attached.\n\nSam Whitlock\nWhitlock Brokers",
+  "attachments": [
+    "Proposal.pdf",
+    "Locations.xlsx",
+    "Loss run.pdf"
+  ]
+}

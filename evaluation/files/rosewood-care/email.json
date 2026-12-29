@@ -1,0 +1,9 @@
+{
+  "from": "Sam Whitlock, Whitlock Brokers",
+  "address": "sam@whitlock.example",
+  "subject": "Rosewood Home Care Agency submission",
+  "body": "Hello,\n\nRosewood Home Care, liability is the main interest.\n\nSam Whitlock\nWhitlock Brokers",
+  "attachments": [
+    "Submission pack.pdf"
+  ]
+}

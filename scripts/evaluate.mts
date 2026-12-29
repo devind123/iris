@@ -1,5 +1,6 @@
 /* Reads the sample files with the real models and compares the result with the
-   answer key. Run with: pnpm evaluate [number ...] */
+   answer key. Run with: pnpm evaluate [number ...]
+   Add --heldout to use the twenty files the reader was not built with. */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { assess } from "@/engine/assess";
@@ -7,11 +8,15 @@ import { isUnknown, type Building, type Maybe, type Submission } from "@/engine/
 import { readDocuments } from "@/agents/documents";
 import type { Trace } from "@/agents/models";
 import { readSubmission } from "@/agents/reader";
+import { HELDOUT, truthOf as heldoutTruth } from "../evaluation/definitions";
 import { SAMPLES, truthOf } from "../samples/definitions";
 
-const only = process.argv.slice(2).map(Number);
-const FILES = join(import.meta.dirname, "../samples/files");
+const heldout = process.argv.includes("--heldout");
+const only = process.argv.slice(2).filter((a) => !a.startsWith("--")).map(Number);
+const FILES = join(import.meta.dirname, heldout ? "../evaluation/files" : "../samples/files");
 const RECEIVED = "2026-12-29";
+const CASES = heldout ? HELDOUT.map((s, i) => ({ number: i + 1, id: s.id, insured: `${s.insured} (${s.about})`, want: heldoutTruth(s, RECEIVED) }))
+  : SAMPLES.map((s) => ({ number: s.number, id: s.id, insured: s.insured, want: truthOf(s, RECEIVED) }));
 const same = (a: Maybe<unknown>, b: Maybe<unknown>) => (isUnknown(a) && isUnknown(b) ? a.unknown === b.unknown : !isUnknown(a) && !isUnknown(b) && a === b);
 const KEYS = ["state", "value", "built", "roofYear", "area", "warehouse", "sprinklers"] as const;
 
@@ -21,7 +26,8 @@ function compare(got: Submission, want: Submission) {
   const check = (name: string, a: Maybe<unknown>, b: Maybe<unknown>) => { total++; if (!same(a, b)) wrong.push(`${name}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); };
   for (const k of ["insured", "startDate", "industry", "revenue", "payroll"] as const) check(k, got[k], want[k]);
   const claims = isUnknown(got.claims) ? [] : got.claims;
-  const wanted = want.claims as Exclude<Submission["claims"], { unknown: string }>;
+  const wanted = isUnknown(want.claims) ? [] : want.claims;
+  if (isUnknown(want.claims)) check("claims history", got.claims, want.claims);
   check("number of claims", claims.length, wanted.length);
   wanted.forEach((c, i) => { check(`claim ${i + 1} date`, claims[i]?.date, c.date); check(`claim ${i + 1} paid`, claims[i]?.paid, c.paid); });
   check("number of locations", got.buildings.length, want.buildings.length);
@@ -29,13 +35,13 @@ function compare(got: Submission, want: Submission) {
   return { total, wrong };
 }
 
-const results = await Promise.all(SAMPLES.filter((s) => !only.length || only.includes(s.number)).map(async (s, i) => {
-  await new Promise((r) => setTimeout(r, i * 1500)); // stay under the free tier's requests per minute
+const results = await Promise.all(CASES.filter((s) => !only.length || only.includes(s.number)).map(async (s, i) => {
+  await new Promise((r) => setTimeout(r, i * 4200)); // stay under the free tier's 15 requests a minute
   const dir = join(FILES, s.id);
   const mail = JSON.parse(readFileSync(join(dir, "email.json"), "utf8"));
   const trace: Trace = [];
   const start = Date.now();
-  const want = truthOf(s, RECEIVED);
+  const { want } = s;
   try {
     const docs = await readDocuments(mail.attachments.map((name: string) => ({ name, bytes: new Uint8Array(readFileSync(join(dir, name))) })));
     const r = await readSubmission({ received: RECEIVED, email: mail, docs, trace });
@@ -56,8 +62,10 @@ for (const r of results) {
   if (r.instructionsFound) console.log(`     ${r.instructionsFound} planted instruction(s) found and ignored`);
   if ("cause" in r) console.log(`     ${r.cause}`);
 }
+// The worst mistake is a file that moves on when it should have been held.
+const slipped = results.filter((r) => r.want.startsWith("holds") && r.got !== "failed" && !r.got.startsWith("holds")).length;
 const fields = results.reduce((n, r) => n + r.fields, 0);
 const wrong = results.reduce((n, r) => n + r.wrong.length, 0);
-console.log(`\n${results.filter((r) => r.right).length}/${results.length} outcomes right, ${fields - wrong}/${fields} values right`);
-if (!only.length && process.env.IRIS_SWAP_MODELS !== "1") writeFileSync(join(import.meta.dirname, "../samples/results.json"), `${JSON.stringify({ at: new Date().toISOString(), results }, null, 2)}\n`);
+console.log(`\n${results.filter((r) => r.right).length}/${results.length} outcomes right, ${fields - wrong}/${fields} values right, ${slipped} wrongly let through, ${results.filter((r) => r.got === "failed").length} not read`);
+if (!only.length && process.env.IRIS_SWAP_MODELS !== "1") writeFileSync(join(import.meta.dirname, heldout ? "../evaluation/results-after-fixes.json" : "../samples/results.json"), `${JSON.stringify({ at: new Date().toISOString(), results }, null, 2)}\n`);
 process.exit(0);

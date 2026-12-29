@@ -1,0 +1,11 @@
+{
+  "from": "Sam Whitlock, Whitlock Brokers",
+  "address": "sam@whitlock.example",
+  "subject": "Alder Dental Laboratories Inc. submission",
+  "body": "Hello,\n\nSubmission for Alder Dental attached. Looking for February 20 inception.\n\nSam Whitlock\nWhitlock Brokers",
+  "attachments": [
+    "Proposal.pdf",
+    "Premises list.pdf",
+    "Loss run.pdf"
+  ]
+}

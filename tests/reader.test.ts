@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readDocuments, type ReadDoc } from "@/agents/documents";
-import { readSubmission, toDay, toNumber, toYear, toYes } from "@/agents/reader";
+import { readSubmission, toDay, toNumber, toYear, toYes, unitOf } from "@/agents/reader";
 import { assess } from "@/engine/assess";
 
 /* The model is replaced here with answers we choose, including dishonest ones.
@@ -25,6 +25,7 @@ describe("turning print into values", () => {
   it.each([["$9,600,000", 9_600_000], ["$1.2M", 1_200_000], ["340k", 340_000], ["48,000 sq ft", 48_000], ["n/a", null]])("number %s", (raw, want) => expect(toNumber(raw)).toBe(want));
   it.each([["04/01/2027", "2027-04-01"], ["March 1, 2027", "2027-03-01"], ["April 12", null], ["soon", null]])("date %s", (raw, want) => expect(toDay(raw)).toBe(want));
   it.each([["Fully sprinklered", true], ["None", false], ["Y", true], ["partial", null]])("yes or no %s", (raw, want) => expect(toYes(raw)).toBe(want));
+  it("units", () => expect(["TIV ($000)", "SOV is in $000s", "Value (000s)", "in millions", "Insured value", "10,000 sq ft", "$1,000"].map(unitOf)).toEqual([1000, 1000, 1000, 1_000_000, 1, 1, 1]));
   it("year", () => expect([toYear("re-roofed 2014"), toYear("20145")]).toEqual([2014, null]));
 });
 
@@ -41,6 +42,18 @@ describe("the reader doesn't take the model's word for it", () => {
     expect(submission.buildings[0].roofYear).toEqual({ unknown: "uncertain" });
     expect(submission.revenue).toEqual({ unknown: "uncertain" });
     expect(assess(submission).recommendation).toBeNull();
+  });
+  it("follows a cell that wraps onto the next line, but not a number from another row", async () => {
+    const list = text("list", "Main | 1 Elm St, Dayton, | $4,000,000 | 1990 | 2015 | 20,000 sq | Yes", "OH 45402 | ft", "Annex | 2 Elm St, Dayton, | $9,000,000 | 1950 | 1991 | 70,000 sq | No");
+    const row = { ...main, address: "1 Elm St, Dayton, OH 45402", area: "20,000 sq ft", at: "list:1" };
+    ask.mockResolvedValueOnce(answer({ buildings: [row] })).mockResolvedValueOnce(answer({ buildings: [{ ...row, area: "70,000 sq ft", value: "$9,000,000" }] }));
+    expect((await read([form, list])).submission.buildings[0]).toMatchObject({ state: "OH", area: 20_000 });
+    expect((await read([form, list])).submission.buildings[0].area).toEqual({ unknown: "uncertain" });
+  });
+  it("finds the row when the model points at its second line", async () => {
+    const list = text("list", "Annex | 2 Elm St, Dayton, | $9,000,000 | 1950 | 1991 | 70,000 sq | No | 2009", "OH 45402 | ft", "Main | 1 Elm St, Dayton, | $4,000,000 | 1990 | 2015 | 20,000 sq | Yes |", "OH 45402 | ft");
+    ask.mockResolvedValue(answer({ buildings: [{ ...main, name: "Annex", address: "2 Elm St, Dayton, OH 45402", value: "$9,000,000", built: "1950", roofYear: "1991", area: "70,000 sq ft", sprinklers: "No", rewired: "2009", at: "list:2" }] }));
+    expect((await read([form, list])).submission.buildings[0]).toMatchObject({ state: "OH", built: 1950, area: 70_000, sprinklers: false, rewired: true });
   });
   it("refuses a value from a line that doesn't exist", async () => {
     ask.mockResolvedValue(answer({ insured: { raw: "Other Co", at: "form:99" } }));
@@ -65,6 +78,17 @@ describe("spreadsheets", () => {
     const { submission, discrepancies } = await read([form, sheet]);
     expect(submission.buildings.map((b) => [b.name, b.state, b.value, b.built])).toEqual([["Dayton, OH", "OH", 3_000_000, 1990], ["Akron, OH", "OH", 2_000_000, { unknown: "missing" }]]);
     expect(discrepancies).toEqual([]);
+  });
+  const inThousands = (title: string, top: string) => ({ ...sheet, cells: new Map<number, Record<string, string>>([[1, { A: top }], [2, { A: "Site", B: title, C: "Built", D: "Roof" }], [3, { A: "Dayton, OH", B: "4850", C: "1990", D: "2015" }], [4, { A: "Total", B: "4850" }]]) }) as ReadDoc;
+  it.each([["Total values ($000)", ""], ["TIV", "All values in thousands"], ["Value (000s)", ""]])("converts thousands when the heading is %s", async (title, top) => {
+    ask.mockResolvedValue({ ...rest, schedule: { document: "schedule", headerLine: 2, columns, warehouseUses: [] } });
+    const r = await read([form, inThousands(title, top)]);
+    expect(r.submission.buildings[0].value).toBe(4_850_000);
+    expect(r.discrepancies.map((d) => d.about)).toEqual(["Units"]);
+  });
+  it("doubts tiny values when nothing says they are in thousands", async () => {
+    ask.mockResolvedValue({ ...rest, schedule: { document: "schedule", headerLine: 2, columns, warehouseUses: [] } });
+    expect((await read([form, inThousands("TIV", "")])).submission.buildings[0].value).toMatchObject({ unknown: "uncertain", readings: [4850, 4_850_000] });
   });
   it("notices when the stated total is wrong", async () => {
     const off: ReadDoc = { ...sheet, cells: new Map(cells).set(4, { A: "Total", B: "9000000" }) };

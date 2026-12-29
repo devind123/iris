@@ -1,0 +1,11 @@
+{
+  "from": "Sam Whitlock, Whitlock Brokers",
+  "address": "sam@whitlock.example",
+  "subject": "Pemberton Shoe Stores submission",
+  "body": "Hello,\n\nPemberton Shoes, two shops and a kiosk.\n\nSam Whitlock\nWhitlock Brokers",
+  "attachments": [
+    "Proposal.pdf",
+    "SOV.xlsx",
+    "Loss run.pdf"
+  ]
+}
