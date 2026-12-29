@@ -3,7 +3,7 @@ import { settleFact } from "@/agents/settle";
 import { isDecider, referTo, routeFor } from "@/lib/authority";
 import { ACTION_LABEL } from "@/lib/format";
 import { PEOPLE } from "@/lib/people";
-import type { Action, Case, CaseData, CaseEvent, CaseStatus, Decider, Decision, Message, Role } from "@/lib/types";
+import type { Action, Case, CaseData, CaseEvent, CaseStatus, Decider, Decision, Message, Question, Role } from "@/lib/types";
 import type { Db, Sql } from "./db";
 import { ARRIVED, emptyCase, recordedRuns, sampleFile, sampleMail, type Mail } from "./samples";
 
@@ -11,9 +11,10 @@ import { ARRIVED, emptyCase, recordedRuns, sampleFile, sampleMail, type Mail } f
 export class UserError extends Error {}
 
 export const LIVE_LIMITS = { perVisitor: 8, perDay: 60 };
+const LINK_DAYS = 14;
 const INBOX = "submissions@tarnfield.example";
 const CASE = `id, status, route, data, decision, received_at as "receivedAt"`;
-const MESSAGE = `id::text, case_id as "caseId", direction, sender, recipient, subject, body, attachments, at`;
+const MESSAGE = `id::text, case_id as "caseId", direction, sender, recipient, subject, body, attachments, at, link`;
 
 const record = (sql: Sql, workspace: string, caseId: string, actor: string, title: string, detail?: string | null, at = new Date(), data?: unknown) =>
   sql.query(`insert into events (workspace_id, case_id, actor, title, detail, at, data) values ($1,$2,$3,$4,$5,$6,$7)`,
@@ -85,7 +86,8 @@ export function createStore(db: Db) {
     log: (ws: string, id: string, actor: string, title: string, detail?: string, data?: unknown) => record(db, ws, id, actor, title, detail, new Date(), data),
 
     async getFile(ws: string, file: Case, name: string): Promise<Uint8Array | null> {
-      if (file.data.sampleId) return sampleMail(file.data.sampleId).attachments.includes(name) ? sampleFile(file.data.sampleId, name) : null;
+      const { sampleId } = file.data;
+      if (sampleId && sampleMail(sampleId).attachments.includes(name)) return sampleFile(sampleId, name);
       return (await db.query<{ bytes: Uint8Array }>(`select bytes from files where workspace_id = $1 and case_id = $2 and name = $3`, [ws, file.id, name])).rows[0]?.bytes ?? null;
     },
 
@@ -134,11 +136,52 @@ export function createStore(db: Db) {
         const file = await forChange(sql, workspace, id);
         const { draft, broker, tasks } = file.data;
         if (!draft) throw new UserError("This request has already been sent.");
-        await sql.query(`insert into messages (workspace_id, case_id, direction, sender, recipient, subject, body) values ($1,$2,'out',$3,$4,$5,$6)`,
-          [workspace, id, "Tarnfield Commercial Insurance", `${broker.contact}, ${broker.firm}`, draft.subject, text]);
-        const data: CaseData = { ...file.data, draft: null, asked: [...file.data.asked, ...draft.gaps] };
+        const token = Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url");
+        await sql.query(`insert into broker_links (token, workspace_id, case_id, questions, expires_at) values ($1,$2,$3,$4, now() + make_interval(days => $5))`, [token, workspace, id, JSON.stringify(draft.questions), LINK_DAYS]);
+        await sql.query(`insert into messages (workspace_id, case_id, direction, sender, recipient, subject, body, link) values ($1,$2,'out',$3,$4,$5,$6,$7)`,
+          [workspace, id, "Tarnfield Commercial Insurance", `${broker.contact}, ${broker.firm}`, draft.subject, text, `/reply/${token}`]);
+        const data: CaseData = { ...file.data, draft: null, asked: [...new Set([...file.data.asked, ...draft.questions.map((q) => q.gap)])] };
         await sql.query(`update cases set data = $3, status = $4 where workspace_id = $1 and id = $2`, [workspace, id, JSON.stringify(data), file.status === "blocked" && !tasks.length ? "waiting_broker" : file.status]);
         await record(sql, workspace, id, byline(role), "Broker request approved and sent", `${text === draft.body.trim() ? "Sent as drafted" : "Edited before sending"}, to the stand-in outbox`);
+      });
+    },
+
+    /** What a broker sees when they open their link. Nothing else about the case is shown. */
+    async openLink(token: string) {
+      const link = (await db.query<{ workspace: string; caseId: string; questions: Question[]; expired: boolean; used: boolean; insured: string; contact: string }>(
+        `select l.workspace_id as workspace, l.case_id as "caseId", l.questions, l.expires_at < now() as expired, l.used_at is not null as used, c.data->>'insured' as insured, c.data->'broker'->>'contact' as contact
+         from broker_links l join cases c on c.workspace_id = l.workspace_id and c.id = l.case_id where l.token = $1`, [token])).rows[0];
+      return link ?? null;
+    },
+
+    /** Files the broker's reply. Returns the case to wake, or null when the decision was already made. */
+    async takeReply(token: string, given: string[], files: { name: string; bytes: Uint8Array }[]): Promise<{ workspace: string; caseId: string } | null> {
+      return db.transaction(async (sql) => {
+        const link = (await sql.query<{ workspace: string; caseId: string; questions: Question[]; dead: boolean }>(
+          `select workspace_id as workspace, case_id as "caseId", questions, (expires_at < now() or used_at is not null) as dead from broker_links where token = $1 for update`, [token])).rows[0];
+        if (!link || link.dead) throw new UserError("This link has expired or has already been used.");
+        const answers = link.questions.map((q, i) => ({ ...q, answer: (given[i] ?? "").trim() }));
+        if (!files.length && !answers.some((a) => a.answer)) throw new UserError("Answer at least one question or attach a file.");
+        const { workspace, caseId } = link;
+        const file = (await sql.query<Case>(`select ${CASE} from cases where workspace_id = $1 and id = $2 for update`, [workspace, caseId])).rows[0];
+        if (file.status === "working") throw new UserError("Tarnfield is updating this file right now. Please send again in a moment.");
+        const taken = new Set((await sql.query<Message>(`select ${MESSAGE} from messages where workspace_id = $1 and case_id = $2`, [workspace, caseId])).rows.flatMap((m) => m.attachments));
+        const named = files.map((f) => { let name = f.name; for (let n = 2; taken.has(name); n++) name = f.name.replace(/(\.[a-z]+)$/i, ` (${n})$1`); taken.add(name); return { ...f, name }; });
+        for (const f of named) await sql.query(`insert into files (workspace_id, case_id, name, bytes) values ($1,$2,$3,$4)`, [workspace, caseId, f.name, f.bytes]);
+        const from = `${file.data.broker.contact}, ${file.data.broker.firm}`;
+        await sql.query(`insert into messages (workspace_id, case_id, direction, sender, recipient, subject, body, attachments) values ($1,$2,'in',$3,$4,$5,$6,$7)`,
+          [workspace, caseId, from, INBOX, `Reply: ${file.data.insured}`, answers.map((a) => `${a.question}\n${a.answer || "No answer"}`).join("\n\n"), JSON.stringify(named.map((f) => f.name))]);
+        await sql.query(`update broker_links set used_at = now() where token = $1`, [token]);
+        await record(sql, workspace, caseId, from, "Broker replied", [`${answers.filter((a) => a.answer).length} of ${answers.length} answered`, named.length ? `${named.length} new ${named.length === 1 ? "attachment" : "attachments"}` : ""].filter(Boolean).join(", "));
+        if (file.status === "decided") {
+          // A decision is never changed. The underwriter is told, and it goes in the record.
+          const notices = [{ text: `${file.data.broker.firm} replied after this file was decided. The decision stands; read the reply under Emails.`, source: null }, ...file.data.notices];
+          await sql.query(`update cases set data = $3 where workspace_id = $1 and id = $2`, [workspace, caseId, JSON.stringify({ ...file.data, notices })]);
+          await record(sql, workspace, caseId, "Iris", "Reply arrived after the decision", "The decision was not changed. The underwriter has been alerted.");
+          return null;
+        }
+        await sql.query(`update cases set data = $3, status = 'working', locked_until = null where workspace_id = $1 and id = $2`, [workspace, caseId, JSON.stringify({ ...file.data, reply: { answers, files: named.map((f) => f.name) } })]);
+        return { workspace, caseId };
       });
     },
 
@@ -155,13 +198,13 @@ export function createStore(db: Db) {
         const rest = d.tasks.filter((t) => t.gap !== gap);
         let next: CaseData;
         if (value === null) {
-          next = { ...d, tasks: rest, askBroker: [...d.askBroker, gap] };
+          next = { ...d, tasks: rest, askBroker: [...d.askBroker, gap], asked: d.asked.filter((x) => x !== gap) };
           await record(sql, workspace, id, byline(role), `${name}: ask the broker`, task.kind === "confirm" ? "The property record was not accepted" : "The document doesn't settle it");
         } else {
           const submission = settleFact(d.submission, gap, value);
           if (!submission) throw new UserError("That value doesn't fit this field. Check it and try again.");
           const shown = task.options.find((o) => o.value === value)?.label ?? value;
-          next = { ...d, submission, tasks: rest, settled: { ...d.settled, [gap]: `${task.kind === "confirm" ? "Confirmed" : "Checked"} by ${PEOPLE[role].name}` } };
+          next = { ...d, submission, tasks: rest, answers: { ...d.answers, [gap]: value }, settled: { ...d.settled, [gap]: `${task.kind === "confirm" ? "Confirmed" : "Checked"} by ${PEOPLE[role].name}` } };
           await record(sql, workspace, id, byline(role), `${name}: ${shown}`, task.kind === "confirm" ? `Confirmed from ${task.from}` : "Checked against the document");
         }
         await sql.query(`update cases set data = $3, status = 'working', locked_until = null where workspace_id = $1 and id = $2`, [workspace, id, JSON.stringify(next)]);

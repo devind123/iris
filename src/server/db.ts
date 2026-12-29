@@ -60,6 +60,17 @@ create table if not exists live_runs (
 create index if not exists live_runs_at on live_runs (at);
 alter table cases drop constraint if exists cases_status_check;
 alter table cases add constraint cases_status_check check (status in ('working','failed','blocked','waiting_broker','ready','decided'));
+alter table messages add column if not exists link text;
+-- A broker's private link. The token is random and the link expires.
+create table if not exists broker_links (
+  token text primary key,
+  workspace_id uuid not null,
+  case_id text not null,
+  questions jsonb not null,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  foreign key (workspace_id, case_id) references cases(workspace_id, id)
+);
 -- Only one agent run at a time may change a case. The lock expires if a run dies.
 alter table cases add column if not exists locked_until timestamptz;
 -- What the rules and gap test returned, kept whole so a decision can be explained later.

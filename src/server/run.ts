@@ -10,11 +10,12 @@ export async function wakeAgent(store: Store, workspace: string, id: string, wak
   if (!file) return; // another run has it
   const trace: Trace = [];
   try {
-    const mail = (await store.listThread(workspace, id)).find((m) => m.direction === "in")!;
+    const inbound = (await store.listThread(workspace, id)).filter((m) => m.direction === "in");
+    const mail = inbound[0];
     await runCase(file.data, file.data.submission ? wake : "arrived", {
       trace, received: isoDay(file.receivedAt),
       email: { from: mail.sender, subject: mail.subject, body: mail.body },
-      files: () => Promise.all(mail.attachments.map(async (name) => ({ name, bytes: (await store.getFile(workspace, file, name)) ?? new Uint8Array() }))),
+      files: () => Promise.all(inbound.flatMap((m) => m.attachments).map(async (name) => ({ name, bytes: (await store.getFile(workspace, file, name)) ?? new Uint8Array() }))),
       log: async (actor, title, detail, data) => { await store.log(workspace, id, actor, title, detail, data); },
       save: async (data, status, route) => { await store.save(workspace, id, data, status, route); },
     });

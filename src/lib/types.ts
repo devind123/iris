@@ -17,7 +17,10 @@ export type Doc = { id: string; name: string } & (
 
 export type Fact = { id: string; label: string; value: string; note?: string; source: SourceRef | null };
 export type EntryField = { label: string; value: string | null; status: "matched" | "confirmed" | "unverified" | "missing"; source: SourceRef | null };
-export type Draft = { subject: string; body: string; /** The gaps it asks about. */ gaps: string[] };
+export type Question = { gap: string; question: string };
+export type Draft = { subject: string; body: string; /** One question for each gap it asks about. */ questions: Question[] };
+/** What the broker typed for each question, before anyone has interpreted it. */
+export type Reply = { answers: (Question & { answer: string })[]; files: string[] };
 
 /** Something only a person can settle, for an assistant. */
 export type Task = { gap: string; question: string; options: { label: string; value: string }[]; source: SourceRef | null } & (
@@ -61,6 +64,12 @@ export type CaseData = {
   draft: Draft | null;
   /** Gaps already asked about, so the broker is never asked twice. */
   asked: string[];
+  /** Values settled by a person or the broker, as given, so they survive a second reading of the files. */
+  answers: Record<string, string>;
+  /** What the broker said last time, for gaps that need a follow-up. */
+  unclear: Record<string, string>;
+  /** A broker reply the agent has not worked through yet. */
+  reply: Reply | null;
   handedOver: boolean;
   run: RunInfo;
 };
@@ -71,5 +80,7 @@ export type Case = { id: string; status: CaseStatus; route: Decider; data: CaseD
 
 export type Message = {
   id: string; caseId: string; direction: "in" | "out"; sender: string; recipient: string; subject: string; body: string; attachments: string[]; at: Date;
+  /** The broker's private link, on requests that have one. */
+  link: string | null;
 };
 export type CaseEvent = { id: string; at: Date; actor: string; title: string; detail: string | null };

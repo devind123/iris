@@ -107,10 +107,57 @@ describe("after a person answers", () => {
     const held = (await run(start({ built: MISSING }))).data;
     const r = await run({ ...held, tasks: [], askBroker: ["buildings.b1.built"] });
     expect(r.data.tasks).toEqual([]);
-    expect(r.data.draft?.gaps).toEqual(["buildings.b1.built", "buildings.b1.rewired"]);
+    expect(r.data.draft?.questions.map((q) => q.gap)).toEqual(["buildings.b1.built", "buildings.b1.rewired"]);
   });
   it("rejects values that make no sense", () => {
     const s = start().submission!;
     expect([settleFact(s, "buildings.b1.built", "2090"), settleFact(s, "buildings.zz.built", "1990"), settleFact(s, "buildings.b1.value", "lots"), settleFact(s, "received", "2020-01-01")]).toEqual([null, null, null, null]);
+  });
+});
+
+describe("when the broker replies", () => {
+  const ROOF = "buildings.b1.roofYear";
+  const waiting = async (over: Partial<Building> = {}) => {
+    busy();
+    const d = (await run({ ...start({ built: 1979, rewired: true, roofYear: MISSING, ...over }), addresses: {} })).data;
+    expect(d.draft?.questions).toHaveLength(1);
+    model.ask.mockReset(); model.choose.mockReset();
+    return { ...d, draft: null, asked: [ROOF] };
+  };
+  const reply = async (answer: string, got: object | null) => {
+    const d = await waiting();
+    model.choose.mockRejectedValue(new model.Busy());
+    if (got) model.ask.mockResolvedValueOnce({ answers: [{ id: ROOF, value: null, notBefore: null, notAfter: null, ...got }] }).mockRejectedValue(new model.Busy());
+    else model.ask.mockRejectedValue(new model.Busy());
+    return run({ ...d, reply: { answers: [{ gap: ROOF, question: "Roof year?", answer }], files: [] } });
+  };
+  it("uses an exact answer", async () => {
+    const r = await reply("It was 2014", { value: "2014" });
+    expect(r.status()).toBe("ready");
+    expect(r.data).toMatchObject({ reply: null, answers: { [ROOF]: "2014" }, assessment: { recommendation: { action: "quote" } } });
+  });
+  it("uses a vague answer when it is enough", async () => {
+    const r = await reply("Redone after the 2019 storm", { notBefore: 2019 });
+    expect(r.status()).toBe("ready");
+    expect(r.data.assessment!.gaps[0]).toMatchObject({ result: "non_blocking", sweep: { segments: [{ from: 2019, outcome: "quote" }] } });
+    expect(r.data.draft).toBeNull();
+  });
+  it("asks once more, quoting them, when a vague answer isn't enough", async () => {
+    const r = await reply("Some time after 1995", { notBefore: 1995 });
+    expect(r.status()).toBe("blocked");
+    expect(r.data).toMatchObject({ unclear: { [ROOF]: "Some time after 1995" }, asked: [], draft: { questions: [{ gap: ROOF }] } });
+  });
+  it("ignores a year the broker never wrote", async () => {
+    const r = await reply("No idea, sorry", { value: "2015" });
+    expect(r.data.submission!.buildings[0].roofYear).toEqual(MISSING);
+    expect(r.data.assessment!.recommendation).toBeNull();
+  });
+  it("hands an unanswered question to an assistant instead of asking again", async () => {
+    const r = await reply("  ", null);
+    expect(r.data.tasks).toMatchObject([{ kind: "check", gap: ROOF }]);
+    expect(r.data.draft).toBeNull();
+  });
+  it("still understands a plain answer when the models are down", async () => {
+    expect((await reply("2016", null)).status()).toBe("ready");
   });
 });

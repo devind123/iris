@@ -4,13 +4,14 @@ import { assess, type Gap } from "@/engine/assess";
 import { CURRENT_RULES } from "@/engine/rules";
 import { isUnknown } from "@/engine/submission";
 import { routeFor } from "@/lib/authority";
-import type { CaseData, CaseStatus, Decider, Task } from "@/lib/types";
+import type { CaseData, CaseStatus, Decider, Reply, Task } from "@/lib/types";
 import { readDocuments, type Attachment } from "./documents";
-import { frame, plainQuestion, writeBrief, writeRequest } from "./helpers";
+import { frame, plainQuestion, understandReply, writeBrief, writeRequest, type Understood } from "./helpers";
 import { choose, ModelsUnavailable, type Trace } from "./models";
 import { applyReading, refresh, valueLabel } from "./present";
 import { findProperty } from "./property-records";
 import { readSubmission } from "./reader";
+import { narrowYear, settleFact } from "./settle";
 
 /* The case agent. It wakes on an event, looks at the case, picks one step at a
    time and stops when only a person or the broker can move the file on.
@@ -33,11 +34,11 @@ const MAX_STEPS = 6;
 const AGENT = "Case agent";
 const blocking = (d: CaseData) => d.assessment!.gaps.filter((g) => g.result === "blocking");
 const pending = (d: CaseData, g: Gap) => d.tasks.some((t) => t.gap === g.id);
-const requested = (d: CaseData, g: Gap) => d.asked.includes(g.id) || (d.draft?.gaps.includes(g.id) ?? false);
+const requested = (d: CaseData, g: Gap) => d.asked.includes(g.id) || (d.draft?.questions.some((q) => q.gap === g.id) ?? false);
 const buildingOf = (g: Gap) => (g.id.startsWith("buildings.") ? g.id.split(".")[1] : null);
 const lookedUp = (d: CaseData, id: string) => d.lookups.some((l) => l.building === id);
 /** Unclear in our own documents, so a person can settle it by looking. */
-const checkable = (d: CaseData, g: Gap) => g.why === "uncertain" && !d.askBroker.includes(g.id);
+const checkable = (d: CaseData, g: Gap) => g.why === "uncertain" && !d.askBroker.includes(g.id) && !d.unclear[g.id];
 const canLookUp = (d: CaseData, g: Gap) => {
   const b = buildingOf(g);
   return Boolean(b && d.addresses[b] && !lookedUp(d, b) && !checkable(d, g) && !d.askBroker.includes(g.id) && /\.(built|roofYear|sprinklers|area|rewired)$/.test(g.id));
@@ -168,16 +169,19 @@ export async function runCase(start: CaseData, wake: Wake, host: Host): Promise<
   const route = () => d.assessment?.recommendation?.route ?? routeFor(d.tiv);
   const keep = (status: CaseStatus) => host.save(d, status, route());
 
-  if (wake === "arrived") {
+  const reply = d.reply;
+  if (wake === "arrived" || reply?.files.length) {
     const docs = await readDocuments(await host.files());
     await host.log("Document reader", `Opened ${docs.length} ${docs.length === 1 ? "attachment" : "attachments"}`, docs.map((x) => `${x.name}${x.kind === "scan" ? " (a scan, so two models read it separately)" : x.kind === "unreadable" ? " (could not be opened)" : ""}`).join(", "));
     const reading = await readSubmission({ received: host.received, email: host.email, docs, trace: host.trace });
-    d = applyReading(d, reading, docs, assess(reading.submission));
+    // A second reading must not lose what people have already settled.
+    const submission = Object.entries(d.answers).reduce((s, [gap, raw]) => settleFact(s, gap, raw) ?? s, reading.submission);
+    d = applyReading(d, { ...reading, submission }, docs, assess(submission));
     const found = Object.keys(reading.sources).length;
     await host.log("Document reader", `Read ${found} values, each checked against its source`, d.notices.map((n) => n.text).join(" ") || undefined);
-  } else {
-    d = refresh({ ...d, assessment: assess(d.submission!) });
   }
+  if (reply) d = await takeReply(d, reply, host);
+  d = refresh({ ...d, assessment: assess(d.submission!) });
   // A changed fact can end a check or a hand-over.
   const ids = new Set(d.assessment!.gaps.filter((g) => g.result === "blocking").map((g) => g.id));
   d = { ...d, tasks: d.tasks.filter((t) => ids.has(t.gap)), handedOver: d.handedOver && ids.size === 0 };
@@ -240,6 +244,35 @@ export async function runCase(start: CaseData, wake: Wake, host: Host): Promise<
   d = { ...d, entry: refresh(d).entry };
   await keep(statusOf(d));
   return d;
+}
+
+/** Works a broker's reply into the case, and decides what is still open. */
+async function takeReply(d: CaseData, reply: Reply, host: Host): Promise<CaseData> {
+  const understood = await understandReply(d, reply, host.trace).catch((e): Understood[] => {
+    if (!(e instanceof ModelsUnavailable)) throw e;
+    // Without a model, only an answer that is already a plain value can be used.
+    return reply.answers.filter((a) => a.answer.trim()).map((a) => ({ gap: a.gap, answer: a.answer.trim(), value: a.answer.trim().length <= 24 ? a.answer.trim() : null, min: null, max: null }));
+  });
+  let next: CaseData = { ...d, reply: null };
+  for (const u of understood) {
+    const gap = d.assessment?.gaps.find((g) => g.id === u.gap);
+    const name = gap ? `${gap.field}${gap.subject ? ` of the ${gap.subject.split(",")[0].toLowerCase()}` : ""}` : u.gap;
+    const exact = u.value ? settleFact(next.submission!, u.gap, u.value) : null;
+    const range = exact ? null : narrowYear(next.submission!, u.gap, u, u.answer);
+    if (exact) next = { ...next, submission: exact, answers: { ...next.answers, [u.gap]: u.value! }, settled: { ...next.settled, [u.gap]: `Answered by ${d.broker.firm}` } };
+    else if (range) next = { ...next, submission: range };
+    if (!exact) next = { ...next, unclear: { ...next.unclear, [u.gap]: u.answer } };
+    await host.log("Broker writer", `${name}: ${exact ? u.value : range ? [u.min && `${u.min} or later`, u.max && `${u.max} or earlier`].filter(Boolean).join(", ") : "still open"}`, `The broker wrote: "${u.answer}"`);
+  }
+  // Only a gap that still holds the file may be raised with the broker a second time.
+  const open = assess(next.submission!).gaps.filter((g) => g.result === "blocking").map((g) => g.id);
+  const blank = open.filter((id) => next.asked.includes(id) && !next.unclear[id]);
+  for (const id of blank) {
+    const g = d.assessment!.gaps.find((x) => x.id === id);
+    if (!g) continue;
+    next = { ...next, tasks: [...next.tasks.filter((t) => t.gap !== id), { kind: "check", gap: id, options: [], source: d.sources[id] ?? null, question: `The broker didn't answer this: ${plainQuestion(g)} Can you find it another way?` }] };
+  }
+  return { ...next, asked: next.asked.filter((id) => !(open.includes(id) && next.unclear[id])) };
 }
 
 const LABEL: Record<Step["name"], string> = {

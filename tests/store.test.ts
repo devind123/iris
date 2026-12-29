@@ -99,6 +99,39 @@ describe("store", () => {
     expect(file.data.submission!.buildings[0].built).toBe(1988);
     await expect(store.answerTask(ws, BENNING, "assistant", gap, "1990")).rejects.toThrow("still working");
   });
+  describe("the broker's link", () => {
+    const send = async () => {
+      await store.sendRequest(ws, TOLLAND, "assistant", "Roof year?");
+      return (await store.listThread(ws, TOLLAND)).at(-1)!.link!.replace("/reply/", "");
+    };
+    it("shows only the questions, works once, and wakes the case", async () => {
+      const token = await send();
+      const link = (await store.openLink(token))!;
+      expect(link).toMatchObject({ insured: "Tolland Furniture", expired: false, used: false, questions: [{ gap: expect.stringContaining("roofYear") }] });
+      await expect(store.takeReply(token, [" "], [])).rejects.toThrow("at least one");
+      expect(await store.takeReply(token, ["2014"], [{ name: "Covering note.pdf", bytes: new Uint8Array([1]) }])).toEqual({ workspace: ws, caseId: TOLLAND });
+      const file = (await store.getCase(ws, TOLLAND))!;
+      expect(file).toMatchObject({ status: "working", data: { reply: { answers: [{ answer: "2014" }], files: ["Covering note (2).pdf"] } } });
+      expect([...(await store.getFile(ws, file, "Covering note (2).pdf"))!]).toEqual([1]);
+      await expect(store.takeReply(token, ["2015"], [])).rejects.toThrow("already been used");
+    });
+    it("stops working when it expires, and can't be guessed", async () => {
+      const token = await send();
+      await db.query(`update broker_links set expires_at = now() - interval '1 minute' where token = $1`, [token]);
+      await expect(store.takeReply(token, ["2014"], [])).rejects.toThrow("expired");
+      expect(await store.openLink("nope")).toBeNull();
+      expect(token.length).toBeGreaterThanOrEqual(32);
+    });
+    it("never changes a decision that was already made", async () => {
+      await store.sendRequest(ws, KESSLER, "assistant", "Shed year?");
+      const token = (await store.listThread(ws, KESSLER)).at(-1)!.link!.replace("/reply/", "");
+      await store.decide(ws, KESSLER, "underwriter", "quote", "Fine");
+      expect(await store.takeReply(token, ["1948"], [])).toBeNull();
+      const file = (await store.getCase(ws, KESSLER))!;
+      expect(file).toMatchObject({ status: "decided", decision: { action: "quote" } });
+      expect(file.data.notices[0].text).toContain("after this file was decided");
+    });
+  });
   it("lets only one run work on a case", async () => {
     const id = await store.openLive(ws, { sampleId: DELMAR });
     const claims = await Promise.all([store.claim(ws, id), store.claim(ws, id)]);

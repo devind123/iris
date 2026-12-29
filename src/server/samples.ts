@@ -25,7 +25,11 @@ export const sampleFile = (id: string, name: string) => new Uint8Array(readFileS
 
 let recorded: Recorded[] | null = null;
 export function recordedRuns(): Recorded[] {
-  recorded ??= readdirSync(join(ROOT, "recorded")).filter((f) => f.endsWith(".json")).map((f) => json<Recorded>("recorded", f));
+  recorded ??= readdirSync(join(ROOT, "recorded")).filter((f) => f.endsWith(".json")).map((f) => {
+    const r = json<Recorded>("recorded", f);
+    // Fields added since a run was saved start empty.
+    return { ...r, data: { ...emptyCase(sampleMail(r.id), r.id), ...r.data } };
+  });
   return recorded;
 }
 
@@ -41,6 +45,6 @@ export function emptyCase(mail: Mail, sampleId: string | null): CaseData {
     sampleId, insured: mail.subject.replace(/^((re|fwd?|new submission|new business|submission)\s*:\s*)+/i, "").slice(0, 80) || "New submission", business: null,
     broker: { firm: firm.join(", ") || contact, contact, email: mail.address }, states: [], locations: 0, tiv: 0, startDate: null,
     submission: null, assessment: null, sources: {}, addresses: {}, settled: {}, askBroker: [], summary: null, facts: [], entry: [], documents: [], notices: [], lookups: [], tasks: [],
-    draft: null, asked: [], handedOver: false, run: { mode: "live", calls: 0, failed: 0, seconds: 0 },
+    draft: null, asked: [], answers: {}, unclear: {}, reply: null, handedOver: false, run: { mode: "live", calls: 0, failed: 0, seconds: 0 },
   };
 }

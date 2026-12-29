@@ -48,7 +48,7 @@ export function CaseView({ file, role, initialTab, thread, events, stalled }: Pr
 
   return (
     <div className={read ? "xl:grid xl:h-dvh xl:grid-cols-[minmax(0,1fr)_minmax(420px,40%)]" : ""}>
-      <Follow on={working && !stalled} />
+      <Follow on={(working && !stalled) || status === "waiting_broker"} />
       <div className="px-5 py-7 md:px-10 xl:overflow-y-auto">
         <div className="mx-auto max-w-[760px]">
           <div className="mb-5 flex items-center justify-between gap-4">
@@ -71,7 +71,7 @@ export function CaseView({ file, role, initialTab, thread, events, stalled }: Pr
                   </TabsTrigger>
                 ))}
               </TabsList>
-              <TabsContent value="brief" className="pt-8 text-base"><Brief file={file} role={role} selected={source} onSource={show} onEmails={() => changeTab("emails")} /></TabsContent>
+              <TabsContent value="brief" className="pt-8 text-base"><Brief file={file} role={role} selected={source} onSource={show} onEmails={() => changeTab("emails")} brokerLink={thread.findLast((m) => m.link)?.link ?? null} /></TabsContent>
               <TabsContent value="entry" className="pt-8 text-base"><Entry file={file} selected={source} onSource={show} /></TabsContent>
               <TabsContent value="emails" className="pt-8 text-base"><Emails file={file} role={role} thread={thread} /></TabsContent>
               <TabsContent value="record" className="pt-8 text-base"><Record events={events} /></TabsContent>

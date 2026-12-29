@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { useTransition } from "react";
 import { switchRole } from "@/app/actions";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ACTION_LABEL } from "@/lib/format";
 import { PEOPLE } from "@/lib/people";
 import type { Role, SourceRef } from "@/lib/types";
@@ -14,9 +14,9 @@ import { GapSweep } from "./gap-sweep";
 import { SourceLink } from "./source-link";
 import { TaskCard } from "./task-card";
 
-type Props = { file: CaseFile; role: Role; selected: SourceRef | null; onSource: (ref: SourceRef) => void; onEmails: () => void };
+type Props = { file: CaseFile; role: Role; selected: SourceRef | null; onSource: (ref: SourceRef) => void; onEmails: () => void; brokerLink: string | null };
 
-export function Brief({ file, role, selected, onSource, onEmails }: Props) {
+export function Brief({ file, role, selected, onSource, onEmails, brokerLink }: Props) {
   const { data, status } = file;
   const { recommendation, gaps, checks, rulesVersion } = data.assessment!;
   const unneeded = gaps.filter((g) => g.result === "not_needed");
@@ -38,7 +38,7 @@ export function Brief({ file, role, selected, onSource, onEmails }: Props) {
         {data.summary ? <p className="mt-4 max-w-[64ch]">{data.summary}</p> : null}
         {status === "ready" || status === "decided" ? <DecisionPanel file={file} role={role} />
           : data.tasks.length ? data.tasks.map((t) => <TaskCard key={t.gap} id={file.id} task={t} role={role} onSource={onSource} />)
-          : <Blocked file={file} role={role} onEmails={onEmails} />}
+          : <Blocked file={file} role={role} onEmails={onEmails} brokerLink={brokerLink} />}
       </section>
 
       {data.notices.length ? (
@@ -77,7 +77,7 @@ export function Brief({ file, role, selected, onSource, onEmails }: Props) {
   );
 }
 
-function Blocked({ file, role, onEmails }: { file: CaseFile; role: Role; onEmails: () => void }) {
+function Blocked({ file, role, onEmails, brokerLink }: { file: CaseFile; role: Role; onEmails: () => void; brokerLink: string | null }) {
   const [pending, start] = useTransition();
   const waiting = file.status === "waiting_broker";
   return (
@@ -87,7 +87,7 @@ function Blocked({ file, role, onEmails }: { file: CaseFile; role: Role; onEmail
           : role === "assistant" ? "A request to the broker is drafted and ready for you to approve."
           : "A request to the broker is drafted. An assistant needs to approve it."}
       </p>
-      {waiting ? null : role === "assistant"
+      {waiting ? (brokerLink ? <a href={brokerLink} target="_blank" className={buttonVariants({ variant: "outline", size: "lg", className: "px-4" })}>Answer as the broker <ArrowUpRight /></a> : null) : role === "assistant"
         ? <Button size="lg" className="px-4" onClick={onEmails}>Review the request <ArrowRight /></Button>
         : <Button size="lg" variant="outline" disabled={pending} onClick={() => start(() => switchRole("assistant"))}>View as {PEOPLE.assistant.name}, assistant</Button>}
     </div>
