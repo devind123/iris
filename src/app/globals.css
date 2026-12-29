@@ -1,26 +1,109 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-geist);
+  --font-mono: var(--font-jetbrains);
+  --font-heading: var(--font-geist);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-navy: var(--navy);
+  --color-sky: var(--sky);
+  --color-person: var(--person);
+  --color-person-ink: var(--person-ink);
+  --color-person-tint: var(--person-tint);
+  --shadow-lift: 0 0 0 1px #043e770f, 0 2px 6px #043e770a, 0 14px 34px #043e7714;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  /* Iris palette. Orange means "a person is needed" and nothing else. */
+  --paper: #fafaf9;
+  --ink: #1f2022;
+  --soft: #6b675f;
+  --line: #e3e1de;
+  --navy: #043e77;
+  --sky: #e1eefa;
+  --person: #fe4b1e;
+  --person-ink: #b83410;
+  --person-tint: #fff3ee;
+
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: #ffffff;
+  --card-foreground: var(--ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: #ffffff;
+  --secondary: #f1f0ee;
+  --secondary-foreground: var(--ink);
+  --muted: #f4f3f1;
+  --muted-foreground: var(--soft);
+  --accent: #f1f0ee;
+  --accent-foreground: var(--ink);
+  --destructive: #a3260a;
+  --border: var(--line);
+  --input: #cfccc7;
+  --ring: var(--navy);
+  --radius: 0.5rem;
+  --ease-iris: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer utilities {
+  .label {
+    @apply font-mono text-[11px] leading-4 tracking-[0.06em] text-soft uppercase;
+  }
+  .figure {
+    @apply font-mono text-[13px] tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

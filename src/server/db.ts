@@ -1,0 +1,107 @@
+import "server-only";
+import { mkdirSync } from "node:fs";
+import type { PGlite } from "@electric-sql/pglite";
+
+/** The small part of Postgres this app uses. PGlite runs it locally, a hosted Postgres in production. */
+export type Sql = { query<T>(text: string, params?: unknown[]): Promise<{ rows: T[] }> };
+export type Db = Sql & { transaction<T>(run: (sql: Sql) => Promise<T>): Promise<T> };
+
+export const SCHEMA = `
+create table if not exists workspaces (
+  id uuid primary key,
+  created_at timestamptz not null default now()
+);
+create table if not exists cases (
+  workspace_id uuid not null references workspaces(id),
+  id text not null,
+  status text not null check (status in ('blocked','waiting_broker','ready','decided')),
+  route text not null check (route in ('underwriter','senior','cuo')),
+  data jsonb not null,
+  decision jsonb,
+  received_at timestamptz not null,
+  primary key (workspace_id, id)
+);
+create table if not exists messages (
+  id bigint generated always as identity primary key,
+  workspace_id uuid not null,
+  case_id text not null,
+  direction text not null check (direction in ('in','out')),
+  sender text not null,
+  recipient text not null,
+  subject text not null,
+  body text not null,
+  attachments jsonb not null default '[]',
+  at timestamptz not null default now(),
+  foreign key (workspace_id, case_id) references cases(workspace_id, id)
+);
+create table if not exists events (
+  id bigint generated always as identity primary key,
+  workspace_id uuid not null,
+  case_id text not null,
+  at timestamptz not null default now(),
+  actor text not null,
+  title text not null,
+  detail text,
+  foreign key (workspace_id, case_id) references cases(workspace_id, id)
+);
+create index if not exists events_case on events (workspace_id, case_id, id);
+create index if not exists messages_case on messages (workspace_id, case_id, id);
+
+-- The case record can only grow. The database itself refuses changes.
+create or replace function refuse_change() returns trigger language plpgsql as $$
+begin
+  raise exception 'The case record is append-only';
+end $$;
+create or replace trigger events_append_only before update or delete on events
+  for each row execute function refuse_change();
+`;
+
+export function fromPglite(lite: PGlite): Db {
+  return {
+    query: (text, params) => lite.query(text, params as never[]),
+    transaction: (run) => lite.transaction((tx) => run({ query: (text, params) => tx.query(text, params as never[]) })) as never,
+  };
+}
+
+async function open(): Promise<Db> {
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    if (process.env.VERCEL) throw new Error("DATABASE_URL is not set");
+    const { PGlite } = await import("@electric-sql/pglite");
+    mkdirSync(".data", { recursive: true });
+    const lite = await PGlite.create(".data/pg");
+    await lite.exec(SCHEMA);
+    return fromPglite(lite);
+  }
+  const { Pool } = await import("pg");
+  const pool = new Pool({ connectionString: url, max: 5 });
+  // One instance at a time creates the schema, so parallel cold starts don't collide.
+  await pool.query(`begin; select pg_advisory_xact_lock(4747); ${SCHEMA} commit;`);
+  return {
+    query: (text, params) => pool.query(text, params) as never,
+    async transaction(run) {
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        const result = await run({ query: (text, params) => client.query(text, params) as never });
+        await client.query("commit");
+        return result;
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
+  };
+}
+
+// Kept on globalThis so hot reloads in development reuse one connection.
+const held = globalThis as typeof globalThis & { irisDb?: Promise<Db> };
+export function db() {
+  held.irisDb ??= open().catch((error) => {
+    held.irisDb = undefined;
+    throw error;
+  });
+  return held.irisDb;
+}

@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { CaseView } from "@/components/case/case-view";
+import { time } from "@/lib/format";
+import { TABS, type Tab } from "@/lib/tabs";
+import { session } from "@/server/session";
+
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const [{ store, workspace }, { id }] = await Promise.all([session(), params]);
+  return { title: (await store.getCase(workspace, id))?.data.insured ?? "Case not found" };
+}
+
+export default async function CasePage({ params, searchParams }: Props) {
+  const [{ store, workspace, role }, { id }, { tab }] = await Promise.all([session(), params, searchParams]);
+  const [file, thread, events] = await Promise.all([store.getCase(workspace, id), store.listThread(workspace, id), store.listEvents(workspace, id)]);
+  if (!file) notFound();
+  return (
+    <CaseView
+      key={file.id}
+      file={{ id: file.id, status: file.status, route: file.route, data: file.data, decision: file.decision }}
+      role={role}
+      initialTab={TABS.some((t) => t.id === tab) ? (tab as Tab) : "brief"}
+      thread={thread.map((m) => ({ ...m, at: `${time(m.at)} ET` }))}
+      events={events.map((e) => ({ ...e, at: `${time(e.at)} ET` }))}
+    />
+  );
+}

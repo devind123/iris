@@ -1,36 +1,30 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Iris
 
-## Getting Started
+Iris prepares insurance submissions for an underwriter's decision. It is a demo for Tarnfield Commercial Insurance, a fictional client in the Lyzr challenge.
 
-First, run the development server:
+## Status
+
+The platform works: inbox, My work, case pages, role switching, decisions, broker request approval and an append-only case record.
+
+The case content is **sample data written by hand** and is labelled that way on screen. The rules, the gap test and the agents are not connected yet.
+
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+No setup is needed: without `DATABASE_URL`, Iris runs Postgres in-process and stores it in `.data/`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+pnpm test && pnpm typecheck && pnpm lint
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Assumptions
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- The client gave us the authority limits ($10M, $50M) and the "refer any appetite exception" rule. Every other appetite rule is ours, written for the demo.
+- A file is referred to the next level up. The CUO decides anything that reaches them.
+- The inbox, outbox, policy system and property records are stand-ins. No real email is sent.
+- The role switcher is for the demo and is not a security control.
+- Each visitor gets a private workspace, held in a cookie.
