@@ -1,0 +1,12 @@
+{
+  "from": "Toni Vance, Westmere Insurance",
+  "address": "tvance@westmere.example",
+  "subject": "Submission: Lakefront Self Storage",
+  "body": "Hi there,\n\nSubmission attached for Lakefront Self Storage near Tampa. Two buildings, no claims in the last five years. Effective March 20.\n\nThank you!\nToni Vance\nWestmere Insurance",
+  "attachments": [
+    "Application form.pdf",
+    "Schedule of locations.xlsx",
+    "Claims history.pdf",
+    "Covering note.pdf"
+  ]
+}

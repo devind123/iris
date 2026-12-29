@@ -1,3 +1,7 @@
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+# Patched versions of two packages that exceljs pins to older ones.
+overrides:
+  "exceljs>unzipper": ">=0.12.5 <0.13"
+  "exceljs>uuid": "^11.1.1"

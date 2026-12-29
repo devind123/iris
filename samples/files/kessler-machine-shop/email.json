@@ -1,0 +1,11 @@
+{
+  "from": "Nell Orchard, Orchard Risk",
+  "address": "nell@orchardrisk.example",
+  "subject": "Kessler Machine Shop, please quote",
+  "body": "Hello,\n\nAttached is Kessler Machine Shop in Indiana: one main building and a small storage shed. We would like cover from February 15.\n\nThanks,\nNell Orchard\nOrchard Risk",
+  "attachments": [
+    "Application form.pdf",
+    "Schedule of locations.xlsx",
+    "Claims history.pdf"
+  ]
+}

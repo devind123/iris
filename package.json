@@ -8,13 +8,15 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "samples": "node scripts/make-samples.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
     "@electric-sql/pglite": "^0.6.4",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "exceljs": "^4.4.0",
     "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
     "next": "16.5.3",
@@ -33,6 +35,7 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "playwright": "1.62.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^5.1.2"

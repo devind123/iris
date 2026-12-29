@@ -1,0 +1,12 @@
+{
+  "from": "Carla Pike, Pike and Lowe",
+  "address": "carla@pikeandlowe.example",
+  "subject": "Marlow Textiles, schedule is a scan",
+  "body": "Hi,\n\nMarlow Textiles attached. Sorry about the schedule, the insured could only send us a scan.\n\nStart date is April 12.\n\nBest,\nCarla Pike\nPike and Lowe",
+  "attachments": [
+    "Application form.pdf",
+    "Schedule scan.pdf",
+    "Claims history.pdf",
+    "Covering note.pdf"
+  ]
+}

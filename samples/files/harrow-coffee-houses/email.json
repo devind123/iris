@@ -1,0 +1,12 @@
+{
+  "from": "Ellis Warde, Carrow Partners",
+  "address": "ellis.warde@carrow.example",
+  "subject": "Harrow Coffee Houses, 140 locations",
+  "body": "Good afternoon,\n\nPlease find the Harrow Coffee Houses submission. 140 cafes across nine states, total insured value $32,000,000. Schedule is on the first tab of the workbook.\n\nThey would like terms for a May 1 start.\n\nRegards,\nEllis Warde\nCarrow Partners",
+  "attachments": [
+    "Application form.pdf",
+    "Schedule of locations.xlsx",
+    "Claims history.pdf",
+    "Covering note.pdf"
+  ]
+}

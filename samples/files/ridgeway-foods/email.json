@@ -1,0 +1,12 @@
+{
+  "from": "Ellis Warde, Carrow Partners",
+  "address": "ellis.warde@carrow.example",
+  "subject": "New submission: Ridgeway Foods",
+  "body": "Good morning,\n\nPlease see attached for Ridgeway Foods, a dry goods distributor in Joliet, Illinois. Single site, renewal date April 1.\n\nRegards,\nEllis Warde\nCarrow Partners",
+  "attachments": [
+    "Application form.pdf",
+    "Schedule of locations.xlsx",
+    "Claims history.pdf",
+    "Covering note.pdf"
+  ]
+}

@@ -27,6 +27,10 @@ No setup is needed: without `DATABASE_URL`, Iris runs Postgres in-process and st
 pnpm test && pnpm typecheck && pnpm lint
 ```
 
+## Sample submissions
+
+`samples/definitions.ts` describes nine invented submissions and their answer key. `pnpm samples` turns them into the PDFs and spreadsheets in `samples/files`, laid out differently for each of five brokers. They include a poor scan, documents that disagree, a covering note that contradicts the claims history, and hidden text that tries to give the AI orders.
+
 ## Assumptions
 
 - The client gave us the authority limits ($10M, $50M) and the "refer any appetite exception" rule. Every other appetite rule is ours, written for the demo, including the general liability revenue limit.

@@ -1,0 +1,12 @@
+{
+  "from": "Carla Pike, Pike and Lowe",
+  "address": "carla@pikeandlowe.example",
+  "subject": "New business: Tolland Furniture",
+  "body": "Hi,\n\nNew business for you: Tolland Furniture in Michigan, a factory and one showroom. Start date is March 10.\n\nBest,\nCarla Pike\nPike and Lowe",
+  "attachments": [
+    "Application form.pdf",
+    "Schedule of locations.xlsx",
+    "Claims history.pdf",
+    "Covering note.pdf"
+  ]
+}

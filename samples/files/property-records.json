@@ -1,0 +1,26 @@
+[
+  {
+    "address": "233 Lakeview Terrace, Madison, WI",
+    "built": 1988,
+    "use": "Hotel",
+    "source": "Dane County property register (stand-in)"
+  },
+  {
+    "address": "410 Foundry Street, Dayton, OH",
+    "built": 1998,
+    "use": "Industrial",
+    "source": "Montgomery County property register (stand-in)"
+  },
+  {
+    "address": "88 Tooling Road, Muncie, IN",
+    "built": 1994,
+    "use": "Industrial",
+    "source": "Delaware County property register (stand-in)"
+  },
+  {
+    "address": "12 Weavers Row, Greenville, SC",
+    "built": 1986,
+    "use": "Industrial",
+    "source": "Greenville County property register (stand-in)"
+  }
+]
