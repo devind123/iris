@@ -1,6 +1,6 @@
 "use client";
 
-import { FileSpreadsheet, FileText, X } from "lucide-react";
+import { X } from "lucide-react";
 import * as motion from "motion/react-client";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
@@ -27,19 +27,19 @@ export function SourcePanel({ caseId, documents, source, onSelect, open, onClose
 
   if (!doc) return null;
   return (
-    <aside aria-label="Source document" className={cn("min-w-0 bg-muted xl:static xl:flex xl:h-full xl:min-h-0 xl:flex-col xl:border-l", open ? "fixed inset-0 z-40 flex flex-col" : "hidden")}>
+    <aside aria-label="Source document" className={cn("min-w-0 bg-muted xl:static xl:flex xl:h-dvh xl:flex-col xl:border-l", open ? "fixed inset-0 z-40 flex flex-col" : "hidden")}>
       <div className="flex items-start gap-2 border-b px-5 py-3">
         <div className="flex flex-1 flex-wrap gap-1" role="group" aria-label="Documents">
           {documents.map((d) => (
             <button key={d.id} type="button" aria-pressed={d.id === doc.id} onClick={() => onSelect({ doc: d.id, key: "", where: d.name })}
-              className={cn("flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-soft transition-colors hover:bg-white/70 hover:text-ink focus-visible:outline-2 focus-visible:outline-navy", d.id === doc.id && "bg-white font-medium text-ink shadow-press")}>
-              {d.kind === "sheet" ? <FileSpreadsheet className="size-4 text-quote" strokeWidth={1.75} aria-hidden="true" /> : <FileText className="size-4 text-decline" strokeWidth={1.75} aria-hidden="true" />}{d.name}
+              className={cn("rounded-md px-2.5 py-1.5 text-[13px] text-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-navy", d.id === doc.id && "bg-white text-ink shadow-[0_0_0_1px_var(--line)]")}>
+              {d.name}
             </button>
           ))}
         </div>
         <Button variant="ghost" size="icon" className="xl:hidden" onClick={onClose} aria-label="Close document"><X /></Button>
       </div>
-      <div className="flex-1 overflow-auto p-4 md:p-6">
+      <div className="relative flex-1 overflow-auto p-4 md:p-6">
         <motion.div key={doc.id} ref={page} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: [0.2, 0.7, 0.2, 1] }}>
           {doc.kind === "pages" ? <Pages caseId={caseId} doc={doc} mark={mark} /> : doc.kind === "sheet" ? <Sheet doc={doc} mark={mark} />
             : <p className="rounded-lg bg-white p-6 shadow-lift">This file couldn&apos;t be opened. {doc.reason}</p>}

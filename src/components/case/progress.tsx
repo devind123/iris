@@ -9,16 +9,17 @@ export function Progress({ file }: { file: CaseFile }) {
   const person = status !== "waiting_broker" && status !== "working";
   const steps = ["Received", at === 1 ? "Reading" : "Read", status === "waiting_broker" ? "Waiting for broker" : status === "blocked" ? (file.data.tasks.length ? "To check" : "Missing detail") : status === "working" ? "Checking" : "Complete enough", "Decision"];
   return (
-    <ol className="mt-6 mb-5 grid grid-cols-4 gap-1.5" aria-label="Progress">
+    <ol className="my-7 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm" aria-label="Progress">
       {steps.map((name, i) => {
         const done = i < at;
         const now = i === at;
         return (
-          <li key={i} aria-current={now ? "step" : undefined}>
-            <span className={cn("block h-1.5 rounded-full", done ? "bg-navy" : now ? (person ? "bg-person" : "bg-[#8fc1f2]") : "bg-[#e4e6ea]")} aria-hidden="true" />
-            <span className={cn("mt-2 flex items-center gap-1.5 text-[13px]", now ? "font-medium" : "text-soft", now && person && "text-person-ink")}>
-              {done ? <Check className="size-3.5 text-navy" strokeWidth={2.5} aria-hidden="true" /> : null}<span className="truncate">{name}</span>
+          <li key={i} aria-current={now ? "step" : undefined} className={cn("flex items-center gap-2", !done && !now && "text-soft")}>
+            {i > 0 ? <span className="mr-1 h-px w-5 bg-input" aria-hidden="true" /> : null}
+            <span aria-hidden="true" className={cn("grid size-4 place-items-center rounded-full", done ? "bg-navy text-white" : now && person ? "bg-person" : "border border-input")}>
+              {done ? <Check className="size-2.5" strokeWidth={3} /> : now && person ? <span className="size-1.5 rounded-full bg-white" /> : null}
             </span>
+            {name}
           </li>
         );
       })}

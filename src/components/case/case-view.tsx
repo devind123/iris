@@ -1,14 +1,12 @@
 "use client";
 
-import { ArrowLeft, Building2, CalendarDays, ClipboardList, History, Mail, MapPin, Scale, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Building2, CalendarDays, Mail, MapPin, Shield, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Follow } from "@/components/shell/follow";
 import { RunTag } from "@/components/shell/run-tag";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { IconTile } from "@/components/ui/icon-tile";
 import { day, money } from "@/lib/format";
-import { businessIcon } from "@/lib/icons";
 import { TABS, type Tab } from "@/lib/tabs";
 import type { Case, CaseEvent, Message, Role, SourceRef } from "@/lib/types";
 import { Brief } from "./brief";
@@ -31,12 +29,8 @@ const firstSource = ({ data }: CaseFile): SourceRef | null => {
   return data.tasks.find((t) => t.source)?.source ?? (gap && data.sources[gap.id]) ?? data.facts.find((f) => f.source)?.source ?? null;
 };
 
-const TAB_ICON: Record<Tab, React.ReactNode> = {
-  brief: <Scale strokeWidth={1.75} />, entry: <ClipboardList strokeWidth={1.75} />, emails: <Mail strokeWidth={1.75} />, record: <History strokeWidth={1.75} />,
-};
-
 const Meta = ({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: React.ReactNode }) => (
-  <li className="flex items-center gap-1.5" title={label}><Icon className="size-4 shrink-0 text-refer" strokeWidth={1.75} aria-hidden="true" /><span className="sr-only">{label}: </span>{children}</li>
+  <li className="flex items-center gap-1.5" title={label}><Icon className="size-4 shrink-0 text-[#a8a298]" strokeWidth={1.75} aria-hidden="true" /><span className="sr-only">{label}: </span>{children}</li>
 );
 
 export function CaseView({ file, role, initialTab, thread, events, stalled }: Props) {
@@ -57,46 +51,37 @@ export function CaseView({ file, role, initialTab, thread, events, stalled }: Pr
   const places = data.states.length > 3 ? `${data.states.length} states` : data.states.join(", ");
 
   return (
-    <div className={read ? "xl:grid xl:h-full xl:grid-cols-[minmax(0,1fr)_minmax(420px,38%)]" : ""}>
+    <div className={read ? "xl:grid xl:h-dvh xl:grid-cols-[minmax(0,1fr)_minmax(420px,40%)]" : ""}>
       <Follow id={file.id} on={(working && !stalled) || status === "waiting_broker"} />
-      <div className="px-5 py-6 md:px-8 xl:overflow-y-auto">
-        <div className="mx-auto max-w-[940px]">
+      <div className="relative px-5 py-7 md:px-10 xl:overflow-y-auto">
+        <div className="mx-auto max-w-[840px]">
           <div className="mb-5 flex items-center justify-between gap-4">
-            <Link href="/work" className="-ml-2 flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-soft transition-colors hover:bg-secondary hover:text-ink"><ArrowLeft className="size-4" />My work</Link>
+            <Link href="/work" className="flex items-center gap-1.5 text-sm text-soft transition-colors hover:text-ink"><ArrowLeft className="size-4" />My work</Link>
             <RunTag run={data.run} />
           </div>
-          <div className="flex items-start gap-4">
-            <IconTile icon={businessIcon(data.business)} size="lg" className="hidden sm:grid" />
-            <div className="min-w-0">
-              <h1 className="text-[32px] leading-[1.1] font-medium tracking-[-0.035em] text-balance">{data.insured}</h1>
-              <ul className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm">
-                {read ? (
-                  <>
-                    <Meta icon={ShieldCheck} label="Insured value"><strong className="font-semibold tabular-nums">{money(data.tiv)}</strong></Meta>
-                    {data.startDate ? <Meta icon={CalendarDays} label="Cover starts">{day(data.startDate)}</Meta> : null}
-                    <Meta icon={MapPin} label="Locations">{data.locations} {data.locations === 1 ? "location" : "locations"}{places ? `, ${places}` : ""}</Meta>
-                    {data.business ? <Meta icon={Building2} label="Business">{data.business}</Meta> : null}
-                  </>
-                ) : null}
-                <Meta icon={Mail} label="Broker">{data.broker.firm}</Meta>
-              </ul>
-            </div>
-          </div>
+          <h1 className="text-[34px] leading-[1.08] tracking-[-0.035em] text-balance">{data.insured}</h1>
+          <ul className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[15px]">
+            {read ? <Meta icon={Shield} label="Insured value"><span className="font-medium tabular-nums">{money(data.tiv)}</span></Meta> : null}
+            {read && data.startDate ? <Meta icon={CalendarDays} label="Cover starts">{day(data.startDate)}</Meta> : null}
+            {read ? <Meta icon={MapPin} label="Locations">{data.locations} {data.locations === 1 ? "location" : "locations"}{places ? `, ${places}` : ""}</Meta> : null}
+            {data.business ? <Meta icon={Building2} label="Business">{data.business}</Meta> : null}
+            <Meta icon={Mail} label="Broker">{data.broker.firm}</Meta>
+          </ul>
           <Progress file={file} />
           {working || status === "failed" ? <Working id={file.id} events={events} failed={status === "failed"} stalled={stalled} /> : (
             <Tabs value={tab} onValueChange={(next) => changeTab(next as Tab)} className="gap-0">
-              <TabsList variant="line" className="h-11! w-full justify-start gap-7 overflow-x-auto border-b p-0">
+              <TabsList variant="line" className="h-10! w-full justify-start gap-5 border-b p-0">
                 {TABS.map((t) => (
-                  <TabsTrigger key={t.id} value={t.id} className="h-11 flex-none gap-2 rounded-none px-0 after:bottom-[-1px]! after:h-0.5! after:rounded-full after:bg-navy data-active:text-navy">
-                    {TAB_ICON[t.id]}{t.name}
+                  <TabsTrigger key={t.id} value={t.id} className="h-10 flex-none rounded-none px-0 font-normal after:bottom-[-1px]! after:h-px! after:bg-navy">
+                    {t.name}
                     {role === "assistant" && ((t.id === "emails" && data.draft) || (t.id === "brief" && data.tasks.length)) ? <span className="size-1.5 rounded-full bg-person"><span className="sr-only">needs you</span></span> : null}
                   </TabsTrigger>
                 ))}
               </TabsList>
-              <TabsContent value="brief" className="pt-6 text-base"><Brief file={file} role={role} selected={source} onSource={show} onEmails={() => changeTab("emails")} brokerLink={thread.findLast((m) => m.link)?.link ?? null} /></TabsContent>
-              <TabsContent value="entry" className="pt-6 text-base"><Entry file={file} selected={source} onSource={show} /></TabsContent>
-              <TabsContent value="emails" className="pt-6 text-base"><Emails file={file} role={role} thread={thread} /></TabsContent>
-              <TabsContent value="record" className="pt-6 text-base"><Record id={file.id} events={events} /></TabsContent>
+              <TabsContent value="brief" className="pt-8 text-base"><Brief file={file} role={role} selected={source} onSource={show} onEmails={() => changeTab("emails")} brokerLink={thread.findLast((m) => m.link)?.link ?? null} /></TabsContent>
+              <TabsContent value="entry" className="pt-8 text-base"><Entry file={file} selected={source} onSource={show} /></TabsContent>
+              <TabsContent value="emails" className="pt-8 text-base"><Emails file={file} role={role} thread={thread} /></TabsContent>
+              <TabsContent value="record" className="pt-8 text-base"><Record id={file.id} events={events} /></TabsContent>
             </Tabs>
           )}
         </div>
