@@ -1,8 +1,10 @@
 "use client";
 
+import { Database, ScanSearch } from "lucide-react";
 import { useId, useState, useTransition } from "react";
 import { answerTask, switchRole } from "@/app/actions";
 import { Button } from "@/components/ui/button";
+import { Tag } from "@/components/ui/tag";
 import { PEOPLE } from "@/lib/people";
 import type { Role, SourceRef, Task } from "@/lib/types";
 
@@ -16,16 +18,16 @@ export function TaskCard({ id, task, role, onSource }: { id: string; task: Task;
   const answer = (value: string | null) => start(async () => { const r = await answerTask({ id, gap: task.gap, value }); setError("error" in r ? r.error : null); });
 
   return (
-    <div className="mt-6 rounded-xl bg-white p-5 shadow-lift">
-      <p className="flex items-center gap-2 text-sm text-person-ink"><span className="size-2 rounded-full bg-person" aria-hidden="true" />{task.kind === "confirm" ? "Found in the property records, not confirmed yet" : "Unclear in the document"}</p>
-      <p className="mt-2 text-[17px] tracking-[-0.015em]">{task.question}</p>
+    <div>
+      <Tag tone="person" icon={task.kind === "confirm" ? Database : ScanSearch}>{task.kind === "confirm" ? "Found in the property records, not confirmed" : "Unclear in the document"}</Tag>
+      <p className="mt-3 text-[19px] font-medium tracking-[-0.02em]">{task.question}</p>
       {task.kind === "confirm" ? <p className="mt-1 text-sm text-soft">Source: {task.from}</p> : null}
       {mine ? (
         <>
           <div className="mt-4 flex flex-wrap gap-2">
-            {task.options.map((o) => <Button key={o.value} size="lg" variant={task.kind === "confirm" ? "default" : "outline"} className="px-4" disabled={pending} onClick={() => answer(o.value)}>{task.kind === "confirm" ? `Yes, use ${o.label}` : o.label}</Button>)}
-            {task.source ? <Button size="lg" variant="ghost" className="xl:hidden" onClick={() => onSource(task.source!)}>Show the document</Button> : null}
-            <Button size="lg" variant="ghost" disabled={pending} onClick={() => answer(null)}>{task.kind === "confirm" ? "No, ask the broker" : "Can't tell, ask the broker"}</Button>
+            {task.options.map((o) => <Button key={o.value} variant={task.kind === "confirm" ? "default" : "outline"} className={task.kind === "confirm" ? "h-10 bg-navy px-4 hover:bg-[#0a4f94]" : "h-11 px-5 text-base font-semibold tabular-nums hover:border-navy hover:bg-sky"} disabled={pending} onClick={() => answer(o.value)}>{task.kind === "confirm" ? `Yes, use ${o.label}` : o.label}</Button>)}
+            {task.source ? <Button variant="ghost" className="h-10 xl:hidden" onClick={() => onSource(task.source!)}>Show the document</Button> : null}
+            <Button variant="ghost" className="h-10 px-4" disabled={pending} onClick={() => answer(null)}>{task.kind === "confirm" ? "No, ask the broker" : "Can't tell, ask the broker"}</Button>
           </div>
           {task.kind === "check" ? (
             <form className="mt-4 flex flex-wrap items-end gap-2 border-t pt-4" onSubmit={(e) => { e.preventDefault(); answer(typed); }}>

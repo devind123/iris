@@ -257,7 +257,7 @@ export function assess(s: Submission, rules: Rules = CURRENT_RULES): Assessment 
   const final = settledFile ? outcome(first) : null;
   return {
     rulesVersion: rules.version,
-    recommendation: final && { ...final, reason: reasonFor(final, checks, gaps) },
+    recommendation: final && { ...final, reason: reasonFor(final, checks, gaps, rules) },
     gaps, checks, capped,
     combinations: capped ? 0 : size,
   };
@@ -334,12 +334,12 @@ function buildChecks(s: Submission, rules: Rules, x: {
 
 const names = (list: Building[]) => (list.length > 3 ? `${list.slice(0, 2).map((b) => b.name).join(", ")} and ${list.length - 2} more` : list.map((b) => b.name).join(", "));
 
-function reasonFor(o: Outcome, checks: Check[], gaps: Gap[]): string {
+function reasonFor(o: Outcome, checks: Check[], gaps: Gap[], rules: Rules): string {
   const minor = gaps.filter((g) => g.result === "non_blocking").length;
   const tail = minor === 0 ? "" : minor === 1 ? " The one missing detail can't change that." : ` The ${minor} missing details can't change that.`;
-  const fired = checks.filter((c) => c.status === "fired" && (o.action !== "decline" || c.rule === "claims"));
+  const fired = checks.filter((c) => c.status === "fired");
   if (o.action === "quote") return `Inside the appetite guide on every rule.${tail}`;
   const broken = fired.map((c) => `${lowerFirst(c.label)}${c.detail ? ` (${c.detail})` : ""}`).join("; ");
-  const start = o.action === "refer" ? "Outside the appetite guide, which always means a referral" : "Outside the claims limit";
-  return `${start}. Not met: ${broken}.${tail}`;
+  if (o.action === "refer") return `Outside the appetite guide, which always means a referral. Not met: ${broken}.${tail}`;
+  return `Over the claims limit: ${rules.claims.declineCount} or more claims, or over ${money(rules.claims.declinePaidOver)} paid, in ${rules.claims.years} years means decline.${tail}`;
 }

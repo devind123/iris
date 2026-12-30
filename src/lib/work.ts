@@ -1,4 +1,7 @@
-import type { Case, Role } from "./types";
+import type { Tone } from "@/components/ui/tag";
+import { ACTION_LABEL } from "./format";
+import { PEOPLE } from "./people";
+import type { Action, Case, Role } from "./types";
 
 /** Whether this file has something for this role to do right now. */
 export function needsRole(file: Case, role: Role) {
@@ -6,28 +9,54 @@ export function needsRole(file: Case, role: Role) {
   return file.status === "ready" && file.route === role;
 }
 
-/** Why a file is where it is, in words a person can act on. */
-export function reasonFor(file: Case, role: Role): { why: string; next: string } {
-  const gaps = file.data.assessment?.gaps ?? [];
+export const STAGES = [
+  { id: "assistant", name: "With assistants" },
+  { id: "broker", name: "With brokers" },
+  { id: "underwriter", name: "With underwriters" },
+  { id: "decided", name: "Decided" },
+] as const;
+export type Stage = (typeof STAGES)[number]["id"];
+export const stageOf = (file: Case): Stage =>
+  file.status === "decided" ? "decided" : file.status === "ready" ? "underwriter" : file.status === "waiting_broker" ? "broker" : "assistant";
+
+export type Row = {
+  /** What Iris recommends, or that the file is on hold. */
+  outcome: Action | "hold" | "reading";
+  label: string;
+  tone: Tone;
+  /** The state of anything missing, in a few words. */
+  note: string;
+  settled: boolean;
+  /** What happens next, as a button for the person who has it. */
+  action: string;
+  /** Who has the file. */
+  holder: string;
+};
+
+/** Everything a list needs to say about a file, already sorted by kind. */
+export function rowFor(file: Case, role: Role): Row {
+  const { data, status, decision } = file;
+  const gaps = data.assessment?.gaps ?? [];
   const holds = gaps.filter((g) => g.result === "blocking");
   const later = gaps.filter((g) => g.result === "non_blocking");
-  const name = (list: typeof gaps) => {
-    const g = list[0];
-    if (!g) return "";
-    return `${g.field}${g.subject ? ` of the ${g.subject.split(",")[0].toLowerCase()}` : ""}${list.length > 1 ? ` and ${list.length - 1} more` : ""}`;
+  const rec = data.assessment?.recommendation?.action;
+  const task = data.tasks[0];
+  const field = (id: string) => (gaps.find((g) => g.id === id)?.field ?? "value").toLowerCase();
+
+  if (status === "working") return { outcome: "reading", label: "Reading", tone: "plain", note: "Iris is on it", settled: true, action: "Watch", holder: "Iris" };
+  if (status === "failed") return { outcome: "hold", label: "Not read yet", tone: "person", note: "The AI was busy", settled: false, action: "Try again", holder: PEOPLE.assistant.name };
+  if (status === "decided" && decision) return { outcome: decision.action, label: ACTION_LABEL[decision.action], tone: decision.action, note: "Decided", settled: true, action: "View", holder: decision.by };
+
+  const asAssistant = role === "assistant" && needsRole(file, role);
+  const action = asAssistant ? (task ? (task.kind === "confirm" ? "Confirm" : "Check") : "Approve") : needsRole(file, role) ? "Decide" : "View";
+  if (rec && !holds.length) {
+    return { outcome: rec, label: ACTION_LABEL[rec], tone: rec, settled: !later.length, action, holder: asAssistant ? PEOPLE.assistant.name : PEOPLE[file.route].name,
+      note: later.length ? `Harmless gap: ${later[0].field.toLowerCase()}` : "Nothing missing" };
+  }
+  const more = holds.length > 1 ? ` and ${holds.length - 1} more` : "";
+  return {
+    outcome: "hold", label: status === "waiting_broker" ? "Waiting" : "On hold", tone: status === "waiting_broker" ? "plain" : "person", settled: false, action,
+    holder: status === "waiting_broker" ? data.broker.firm : PEOPLE.assistant.name,
+    note: task ? (task.kind === "confirm" ? `Confirm ${field(task.gap)}` : `Check ${field(task.gap)}`) : `${holds[0]?.field ?? "A detail"}${more} needed`,
   };
-  const decides = holds.length === 1 && /(sprinklers|locations)$/i.test(holds[0].field) ? "decide" : "decides";
-  const task = file.data.tasks[0];
-  if (file.status === "working") return { why: "Iris is reading the documents", next: "Nothing to do yet" };
-  if (file.status === "failed") return { why: "The AI models didn't answer. The submission is safe", next: role === "assistant" ? "Try again" : "An assistant will try again" };
-  if (file.status === "decided") return { why: `Decided by ${file.decision?.by}`, next: "View the record" };
-  if (role === "assistant" && task) return task.kind === "confirm"
-    ? { why: `Found in the property records, and it decides the outcome`, next: `Confirm the ${name(holds.filter((g) => g.id === task.gap)).toLowerCase()}` }
-    : { why: "Unclear in the document, and it decides the outcome", next: `Check the ${name(holds.filter((g) => g.id === task.gap)).toLowerCase()}` };
-  if (role === "assistant" && file.data.draft) return holds.length
-    ? { why: `${name(holds)} ${decides} the outcome`, next: "Approve the broker request" }
-    : { why: `${name(later)} is missing, but nothing is on hold`, next: "Approve the broker request" };
-  if (file.status === "waiting_broker") return { why: `Waiting for ${file.data.broker.firm} to reply`, next: "Nothing to do yet" };
-  if (file.status === "blocked") return { why: `${name(holds)} ${decides} the outcome`, next: task ? "An assistant is checking it" : "An assistant approves the broker request" };
-  return { why: later.length ? `${name(later)} is missing, but can't change the outcome` : "Nothing is missing", next: "Quote, decline or refer" };
 }

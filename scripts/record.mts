@@ -12,8 +12,11 @@ const only = process.argv.slice(2).map(Number);
 const ROOT = join(import.meta.dirname, "../samples");
 mkdirSync(join(ROOT, "recorded"), { recursive: true });
 
-await Promise.all(SAMPLES.filter((s) => !only.length || only.includes(s.number)).map(async (s, i) => {
-  await new Promise((r) => setTimeout(r, i * 4000));
+// One at a time, as a visitor would send them, so the recorded times are fair.
+for (const s of SAMPLES.filter((x) => !only.length || only.includes(x.number))) await record(s);
+process.exit(0);
+
+async function record(s: (typeof SAMPLES)[number]) {
   const dir = join(ROOT, "files", s.id);
   const mail: Mail = JSON.parse(readFileSync(join(dir, "email.json"), "utf8"));
   const events: Recorded["events"] = [];
@@ -36,5 +39,4 @@ await Promise.all(SAMPLES.filter((s) => !only.length || only.includes(s.number))
   if (!busy) writeFileSync(join(ROOT, "recorded", `${s.id}.json`), `${JSON.stringify(file)}\n`);
   console.log(`${busy ? "NOT SAVED (models busy)" : "saved"} ${s.number} ${s.insured}: ${last.status}, ${last.route}, ${last.data.assessment?.recommendation?.action ?? "held"} [${trace.length} calls, ${trace.filter((t) => !t.ok).length} failed, ${Math.round((Date.now() - start) / 1000)}s]`);
   for (const e of events) console.log(`     ${e.actor}: ${e.title}${e.detail ? ` | ${e.detail.slice(0, 210)}` : ""}`);
-}));
-process.exit(0);
+}

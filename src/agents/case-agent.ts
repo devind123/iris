@@ -89,7 +89,7 @@ async function act(d: CaseData, step: Step, host: Host, plain: boolean): Promise
       const readings = raw && isUnknown(raw) ? (raw.readings ?? []) : [];
       return { data: { ...d, tasks: [...d.tasks, {
         kind: "check", gap: g.id, source: d.sources[g.id] ?? null, options: key === "industry" ? [{ label: "None of the excluded ones", value: "accepted" }, ...CURRENT_RULES.excludedIndustries.map((v) => ({ label: v, value: v }))] : readings.map((v) => ({ label: valueLabel(key, v), value: String(v) })),
-        question: step.question?.replace(/\s*\(?\b[bsp]\d+\b\)?/g, "").trim() || `What does the document say for the ${g.field.toLowerCase()}${g.subject ? ` of the ${g.subject.split(",")[0].toLowerCase()}` : ""}?`,
+        question: step.question?.replace(/\s*\([^)]*\b[bsp]\d+\b[^)]*\)/g, "").replace(/\s*\b(building\s+)?[bsp]\d+\b/g, "").trim() || `What does the document say for the ${g.field.toLowerCase()}${g.subject ? ` of the ${g.subject.split(",")[0].toLowerCase()}` : ""}?`,
       }] } };
     }
     case "write_to_broker": {

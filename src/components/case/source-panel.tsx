@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { FileSpreadsheet, FileText, X } from "lucide-react";
 import * as motion from "motion/react-client";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
@@ -27,13 +27,13 @@ export function SourcePanel({ caseId, documents, source, onSelect, open, onClose
 
   if (!doc) return null;
   return (
-    <aside aria-label="Source document" className={cn("min-w-0 bg-muted xl:static xl:flex xl:h-dvh xl:flex-col xl:border-l", open ? "fixed inset-0 z-40 flex flex-col" : "hidden")}>
+    <aside aria-label="Source document" className={cn("min-w-0 bg-muted xl:static xl:flex xl:h-full xl:min-h-0 xl:flex-col xl:border-l", open ? "fixed inset-0 z-40 flex flex-col" : "hidden")}>
       <div className="flex items-start gap-2 border-b px-5 py-3">
         <div className="flex flex-1 flex-wrap gap-1" role="group" aria-label="Documents">
           {documents.map((d) => (
             <button key={d.id} type="button" aria-pressed={d.id === doc.id} onClick={() => onSelect({ doc: d.id, key: "", where: d.name })}
-              className={cn("rounded-md px-2.5 py-1.5 text-[13px] text-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-navy", d.id === doc.id && "bg-white text-ink shadow-[0_0_0_1px_var(--line)]")}>
-              {d.name}
+              className={cn("flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-soft transition-colors hover:bg-white/70 hover:text-ink focus-visible:outline-2 focus-visible:outline-navy", d.id === doc.id && "bg-white font-medium text-ink shadow-press")}>
+              {d.kind === "sheet" ? <FileSpreadsheet className="size-4 text-quote" strokeWidth={1.75} aria-hidden="true" /> : <FileText className="size-4 text-decline" strokeWidth={1.75} aria-hidden="true" />}{d.name}
             </button>
           ))}
         </div>

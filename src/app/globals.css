@@ -19,6 +19,14 @@
   --color-person: var(--person);
   --color-person-ink: var(--person-ink);
   --color-person-tint: var(--person-tint);
+  --color-quote: var(--quote);
+  --color-quote-tint: var(--quote-tint);
+  --color-refer: var(--refer);
+  --color-refer-tint: var(--refer-tint);
+  --color-decline: var(--decline);
+  --color-decline-tint: var(--decline-tint);
+  --color-night: var(--night);
+  --shadow-press: 0 1px 2px #043e771a, 0 0 0 1px #043e7714;
   --shadow-lift: 0 0 0 1px #043e770f, 0 2px 6px #043e770a, 0 14px 34px #043e7714;
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -55,7 +63,15 @@
   --sky: #e1eefa;
   --person: #fe4b1e;
   --person-ink: #b83410;
-  --person-tint: #fff3ee;
+  --person-tint: #ffeee6;
+  /* One colour for each outcome, from the deeper end of the same palette. */
+  --quote: #17633f;
+  --quote-tint: #e0f1e7;
+  --refer: #1a5a9e;
+  --refer-tint: #dfecfa;
+  --decline: #7d2f2f;
+  --decline-tint: #f6e5e2;
+  --night: #031f45;
 
   --background: var(--paper);
   --foreground: var(--ink);
@@ -94,10 +110,10 @@
 
 @layer utilities {
   .label {
-    @apply font-mono text-[11px] leading-4 tracking-[0.06em] text-soft uppercase;
+    @apply text-xs leading-4 text-soft;
   }
   .figure {
-    @apply font-mono text-[13px] tabular-nums;
+    @apply text-[13px] tabular-nums;
   }
 }
 
