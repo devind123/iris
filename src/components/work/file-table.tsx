@@ -12,7 +12,7 @@ import { rowFor } from "@/lib/work";
 
 /* One grid for the heading and every row, so columns line up down the page and
    across both lists. Each cell has two lines: the thing itself, then its detail. */
-const COLUMNS = "xl:grid-cols-[minmax(276px,2fr)_minmax(82px,.8fr)_minmax(80px,.8fr)_minmax(164px,1.3fr)_minmax(100px,.9fr)_112px]";
+const COLUMNS = "xl:grid-cols-[minmax(268px,2fr)_minmax(82px,.8fr)_minmax(80px,.8fr)_minmax(174px,1.3fr)_minmax(100px,.9fr)_112px]";
 const shortDay = (iso: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(iso));
 const daysTo = (iso: string) => Math.round((new Date(iso).getTime() - Date.now()) / 86_400_000);
 /** One unit is enough to compare rows. The exact time is in the case. */
