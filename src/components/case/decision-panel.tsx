@@ -98,7 +98,7 @@ export function DecisionPanel({ file, role, next: nextFile }: { file: CaseFile; 
           {nextFile ? (
             <>
               <span className="flex min-w-0 items-center gap-3"><Tile {...businessLook(nextFile.business)} className="size-9" /><span className="min-w-0"><span className="block text-[13px] leading-5 text-soft">Next for you</span><span className="block truncate leading-5 font-medium">{nextFile.insured}</span></span></span>
-              <Link href={`/cases/${nextFile.id}`} className={buttonVariants({ size: "lg", className: "px-4" })}>Open next file</Link>
+              <Link href={`/cases/${nextFile.id}`} prefetch={false} className={buttonVariants({ size: "lg", className: "px-4" })}>Open next file</Link>
             </>
           ) : (
             <><p className="text-soft">Nothing else is waiting for you.</p><Link href="/work" className={buttonVariants({ variant: "outline", size: "lg", className: "px-4" })}>Back to My work</Link></>

@@ -81,11 +81,12 @@ export function Rail({ role, files, liveRuns, collapsed, onToggle }: Props) {
         <nav className="hidden min-h-0 overflow-y-auto md:mt-5 md:block" aria-label="Next for you">
           <p className={cn("mb-1.5 px-2.5 text-xs text-soft", hide)}>Next for you</p>
           <ul className="space-y-0.5">
+            {/* No prefetch: loading other cases while an action refreshes this one can blank the page (Next 16.5.3). */}
             {listed.map((f) => {
               const on = path === `/cases/${f.id}`;
               return (
                 <li key={f.id}>
-                  <Link href={`/cases/${f.id}`} aria-current={on ? "page" : undefined} title={f.insured}
+                  <Link href={`/cases/${f.id}`} prefetch={false} aria-current={on ? "page" : undefined} title={f.insured}
                     className={cn("flex h-9 items-center gap-2.5 rounded-md px-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand", on ? "bg-[#e9e8e6] font-medium" : "text-soft hover:bg-[#f1f0ee] hover:text-ink", collapsed && "md:justify-center md:px-0")}>
                     <Tile {...businessLook(f.business)} className="size-6 rounded-md [&>svg]:size-3.5" /><span className={cn("truncate", collapsed && "md:sr-only")}>{f.insured}</span>
                   </Link>
