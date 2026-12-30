@@ -29,8 +29,9 @@ export type Row = {
   settled: boolean;
   /** What happens next, as a button for the person who has it. */
   action: string;
-  /** Who has the file. */
+  /** Who has the file, and what they are. */
   holder: string;
+  title: string;
 };
 
 /** Everything a list needs to say about a file, already sorted by kind. */
@@ -43,20 +44,20 @@ export function rowFor(file: Case, role: Role): Row {
   const task = data.tasks[0];
   const field = (id: string) => (gaps.find((g) => g.id === id)?.field ?? "value").toLowerCase();
 
-  if (status === "working") return { outcome: "reading", label: "Reading", tone: "plain", note: "Iris is on it", settled: true, action: "Watch", holder: "Iris" };
-  if (status === "failed") return { outcome: "hold", label: "Not read yet", tone: "person", note: "The AI was busy", settled: false, action: "Try again", holder: PEOPLE.assistant.name };
-  if (status === "decided" && decision) return { outcome: decision.action, label: ACTION_LABEL[decision.action], tone: decision.action, note: "Decided", settled: true, action: "View", holder: decision.by };
+  if (status === "working") return { outcome: "reading", label: "Reading", tone: "plain", note: "Iris is on it", settled: true, action: "Watch", holder: "Iris", title: "Reading" };
+  if (status === "failed") return { outcome: "hold", label: "Not read yet", tone: "person", note: "The AI was busy", settled: false, action: "Try again", holder: PEOPLE.assistant.name, title: "Assistant" };
+  if (status === "decided" && decision) return { outcome: decision.action, label: ACTION_LABEL[decision.action], tone: decision.action, note: "Decided", settled: true, action: "View", holder: decision.by, title: PEOPLE[decision.role].title };
 
   const asAssistant = role === "assistant" && needsRole(file, role);
   const action = asAssistant ? (task ? (task.kind === "confirm" ? "Confirm" : "Check") : "Approve") : needsRole(file, role) ? "Decide" : "View";
   if (rec && !holds.length) {
-    return { outcome: rec, label: ACTION_LABEL[rec], tone: rec, settled: !later.length, action, holder: asAssistant ? PEOPLE.assistant.name : PEOPLE[file.route].name,
-      note: later.length ? `Harmless gap: ${later[0].field.toLowerCase()}` : "Nothing missing" };
+    return { outcome: rec, label: ACTION_LABEL[rec], tone: rec, settled: !later.length, action, holder: PEOPLE[asAssistant ? "assistant" : file.route].name, title: asAssistant ? "Assistant" : PEOPLE[file.route].title,
+      note: later.length ? `${later[0].field} missing, harmless` : "Nothing missing" };
   }
   const more = holds.length > 1 ? ` and ${holds.length - 1} more` : "";
   return {
     outcome: "hold", label: status === "waiting_broker" ? "Waiting" : "On hold", tone: status === "waiting_broker" ? "plain" : "person", settled: false, action,
-    holder: status === "waiting_broker" ? data.broker.firm : PEOPLE.assistant.name,
+    holder: status === "waiting_broker" ? data.broker.firm : PEOPLE.assistant.name, title: status === "waiting_broker" ? "Broker" : "Assistant",
     note: task ? (task.kind === "confirm" ? `Confirm ${field(task.gap)}` : `Check ${field(task.gap)}`) : `${holds[0]?.field ?? "A detail"}${more} needed`,
   };
 }
