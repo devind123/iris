@@ -7,7 +7,9 @@ import { decide, switchRole } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { referTo } from "@/lib/authority";
+import { Tile } from "@/components/ui/tile";
 import { ACTION_LABEL } from "@/lib/format";
+import { OUTCOME_TILE } from "@/lib/icons";
 import { PEOPLE } from "@/lib/people";
 import type { Action, Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -36,7 +38,7 @@ export function DecisionPanel({ file, role }: { file: CaseFile; role: Role }) {
   ];
 
   const chip = (
-    <motion.span layoutId={`file-${file.id}`} transition={MOVE} className="flex w-fit max-w-full items-center gap-1.5 rounded-md bg-navy px-2.5 py-1.5 text-[13px] text-white">
+    <motion.span layoutId={`file-${file.id}`} transition={MOVE} className="flex w-fit max-w-full items-center gap-1.5 rounded-md bg-ink px-2.5 py-1.5 text-[13px] text-white">
       <Folder className="size-4 shrink-0" strokeWidth={1.75} /><span className="truncate">{file.data.insured}</span>
     </motion.span>
   );
@@ -59,15 +61,15 @@ export function DecisionPanel({ file, role }: { file: CaseFile; role: Role }) {
             <button
               key={action} type="button" disabled={!mine || pending} aria-pressed={on} onClick={() => { setPicked(on ? null : action); setError(null); }}
               className={cn(
-                "group flex flex-col rounded-lg p-4 text-left transition-[box-shadow,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy enabled:cursor-pointer sm:min-h-[112px]",
-                on ? "bg-sky/60 shadow-[0_0_0_1.5px_var(--navy)]" : mine ? "bg-white shadow-[0_0_0_1px_var(--input),0_1px_2px_#1f202212] hover:shadow-[0_0_0_1.5px_var(--ink),0_6px_16px_#1f202214]" : "bg-paper opacity-60 shadow-[0_0_0_1px_var(--line)]",
+                "group flex flex-col rounded-lg p-4 text-left transition-[box-shadow,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand enabled:cursor-pointer ",
+                on ? "bg-brand-tint shadow-[0_0_0_1.5px_var(--brand)]" : mine ? "bg-white shadow-[0_0_0_1px_var(--input),0_1px_2px_#1f202212] hover:shadow-[0_0_0_1.5px_var(--ink),0_6px_16px_#1f202214]" : "bg-paper opacity-60 shadow-[0_0_0_1px_var(--line)]",
               )}
             >
-              <span className="flex w-full items-center gap-2 text-[17px] font-medium tracking-[-0.015em]">
-                <Icon className="size-4 text-navy" strokeWidth={1.9} />{ACTION_LABEL[action]}
-                {mine || on ? <span className={cn("ml-auto grid size-[18px] place-items-center rounded-full transition-colors", on ? "bg-navy text-white" : "shadow-[inset_0_0_0_1.5px_var(--input)] group-hover:shadow-[inset_0_0_0_1.5px_var(--ink)]")} aria-hidden="true">{on ? <Check className="size-3" strokeWidth={3} /> : null}</span> : null}
+              <span className="flex w-full items-center gap-2 text-[16px] leading-6 font-medium tracking-[-0.01em]">
+                <Tile icon={Icon} hue={OUTCOME_TILE[action].hue} className="mr-1 size-9" />
+                <span className="min-w-0"><span className="block">{ACTION_LABEL[action]}</span><span className="block text-sm font-normal tracking-normal text-soft">{hint}</span></span>
+                {mine || on ? <span className={cn("ml-auto grid size-[18px] shrink-0 self-start place-items-center rounded-full transition-colors", on ? "bg-brand text-white" : "shadow-[inset_0_0_0_1.5px_var(--input)] group-hover:shadow-[inset_0_0_0_1.5px_var(--ink)]")} aria-hidden="true">{on ? <Check className="size-3" strokeWidth={3} /> : null}</span> : null}
               </span>
-              <span className="mt-0.5 text-sm text-soft">{hint}</span>
               {on ? <span className="mt-auto w-full pt-3">{chip}</span> : null}
             </button>
           );

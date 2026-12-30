@@ -5,7 +5,7 @@ import { SourceLink } from "./source-link";
 export function Entry({ file, selected, onSource }: { file: CaseFile; selected: SourceRef | null; onSource: (ref: SourceRef) => void }) {
   return (
     <section className="pb-16">
-      <h2 className="text-lg tracking-[-0.02em]">Drafted for the policy system</h2>
+      <h2 className="text-[17px] font-semibold tracking-[-0.015em]">Drafted for the policy system</h2>
       <p className="mt-1 mb-4 max-w-[60ch] text-sm text-soft">Nobody needs to retype this. It is saved to the policy system, a stand-in here, once an underwriter decides.</p>
       <dl className="border-t">
         {file.data.entry.map((f) => (

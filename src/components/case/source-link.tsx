@@ -11,8 +11,8 @@ export function SourceLink({ source, selected, onSource, children }: {
     <button
       type="button" onClick={() => onSource(source)} aria-pressed={on} title={`Show in ${source.where}`}
       className={cn(
-        "-mx-1.5 rounded px-1.5 py-0.5 text-left underline decoration-input decoration-dotted underline-offset-4 transition-colors hover:bg-sky focus-visible:outline-2 focus-visible:outline-navy",
-        on && "bg-sky decoration-transparent",
+        "-mx-1.5 rounded px-1.5 py-0.5 text-left underline decoration-input decoration-dotted underline-offset-4 transition-colors hover:bg-brand-tint focus-visible:outline-2 focus-visible:outline-brand",
+        on && "bg-brand-tint decoration-transparent",
       )}
     >
       {children}

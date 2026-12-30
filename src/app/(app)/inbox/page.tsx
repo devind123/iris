@@ -6,6 +6,8 @@ import { Follow } from "@/components/shell/follow";
 import { RunTag } from "@/components/shell/run-tag";
 import { buttonVariants } from "@/components/ui/button";
 import { Tag, type Tone } from "@/components/ui/tag";
+import { Tile } from "@/components/ui/tile";
+import { businessLook } from "@/lib/business-icon";
 import { time } from "@/lib/format";
 import type { CaseStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -18,7 +20,7 @@ const STATUS: Record<CaseStatus, { text: string; tone: Tone; icon: LucideIcon }>
   failed: { text: "Needs another try", tone: "person", icon: RotateCcw },
   blocked: { text: "With an assistant", tone: "person", icon: CirclePause },
   waiting_broker: { text: "Waiting for broker", tone: "plain", icon: Hourglass },
-  ready: { text: "With an underwriter", tone: "plain", icon: UserRound },
+  ready: { text: "With an underwriter", tone: "refer", icon: UserRound },
   decided: { text: "Decided", tone: "quote", icon: Check },
 };
 
@@ -35,7 +37,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       <section className="relative border-b lg:overflow-y-auto lg:border-r lg:border-b-0" aria-label="Emails">
         <header className="px-5 pt-8 pb-5">
           <div className="flex items-center justify-between gap-3">
-            <h1 className="text-[26px] tracking-[-0.03em]">Inbox</h1>
+            <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Inbox</h1>
             <Link href="/inbox/new" className={buttonVariants({ variant: "outline" })}>Send your own</Link>
           </div>
           <p className="mt-1 text-sm text-soft">A stand-in for submissions@tarnfield.example</p>
@@ -46,12 +48,15 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             return (
               <li key={x.id} className="border-b">
                 <Link href={`/inbox?m=${x.id}`} scroll={false} aria-current={x.id === open?.id ? "true" : undefined}
-                  className={cn("block px-5 py-3.5 transition-colors hover:bg-white focus-visible:bg-white focus-visible:outline-none", x.id === open?.id && "bg-white shadow-[inset_2px_0_0_var(--navy)]")}>
+                  className={cn("flex gap-3.5 px-5 py-3.5 transition-colors hover:bg-paper focus-visible:bg-paper focus-visible:outline-none", x.id === open?.id && "bg-brand-tint shadow-[inset_2px_0_0_var(--brand)] hover:bg-brand-tint")}>
+                  <Tile {...businessLook(files.get(x.caseId)?.data.business ?? null)} className="mt-0.5" />
+                  <span className="min-w-0 flex-1">
                   <span className="flex justify-between gap-3 text-[13px] text-soft"><span className="truncate">{x.sender}</span><span className="figure shrink-0">{time(x.at)}</span></span>
                   <span className="mt-0.5 block truncate font-medium tracking-[-0.01em]">{x.subject}</span>
                   <span className="mt-2 flex items-center justify-between text-[13px] text-soft">
                     {status ? <Tag tone={STATUS[status].tone} icon={STATUS[status].icon}>{STATUS[status].text}</Tag> : <span />}
                     <span className="flex items-center gap-1"><Paperclip className="size-3.5" />{x.attachments.length}<span className="sr-only"> attachments</span></span>
+                  </span>
                   </span>
                 </Link>
               </li>
@@ -62,7 +67,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       {open && file ? (
         <article className="relative px-5 py-8 lg:overflow-y-auto lg:px-12 lg:py-12">
           <div className="mx-auto max-w-[680px]">
-            <h2 className="text-[28px] leading-tight tracking-[-0.03em] text-balance">{open.subject}</h2>
+            <h2 className="text-[24px] leading-tight font-semibold tracking-[-0.02em] text-balance">{open.subject}</h2>
             <p className="mt-3 text-sm text-soft">From {open.sender}, {time(open.at)} ET</p>
             <p className="mt-8 leading-relaxed whitespace-pre-line">{open.body}</p>
             <ul className="mt-8 flex flex-wrap gap-2">
@@ -71,7 +76,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
               ))}
             </ul>
             <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white p-5 shadow-lift">
-              <span><span className="mb-1 flex items-center gap-2.5">{file.data.insured}<RunTag run={file.data.run} /></span><Tag tone={STATUS[file.status].tone} icon={STATUS[file.status].icon}>{STATUS[file.status].text}</Tag></span>
+              <span className="flex items-center gap-3.5"><Tile {...businessLook(file.data.business)} /><span><span className="mb-1 flex items-center gap-2.5 font-medium">{file.data.insured}<RunTag run={file.data.run} /></span><Tag tone={STATUS[file.status].tone} icon={STATUS[file.status].icon}>{STATUS[file.status].text}</Tag></span></span>
               <Link href={`/cases/${file.id}`} className={buttonVariants({ size: "lg", className: "px-4" })}>Open the case</Link>
             </div>
             {file.data.sampleId && file.data.run.mode === "recorded" ? <RunLive sample={file.data.sampleId} /> : null}

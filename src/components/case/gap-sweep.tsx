@@ -11,7 +11,7 @@ import type { Action, Decider } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const RESULT = { blocking: "This holds the file", non_blocking: "Nothing is on hold", not_needed: "Not needed" } as const;
-const TONE: Record<Action, string> = { quote: "bg-sky text-navy", refer: "bg-[#dcd8d2] text-ink", decline: "bg-ink text-white" };
+const TONE: Record<Action, string> = { quote: "bg-[#d1fae5] text-quote", refer: "bg-[#dbeafe] text-refer", decline: "bg-[#fee2e2] text-decline" };
 
 /** Names the outcome, and the person too when the gap changes who decides. */
 const naming = (parts: { route: Decider }[]) => {
@@ -34,7 +34,7 @@ export function GapSweep({ gap }: { gap: Gap }) {
       <div className="mt-3 flex items-start justify-between gap-6">
         <p className="max-w-[56ch] text-soft">{gap.finding}{gap.evidence ? ` Based on: ${gap.evidence}.` : ""}</p>
         {scale ? (
-          <button type="button" onClick={() => setRun((n) => n + 1)} className="flex shrink-0 items-center gap-1.5 rounded px-1 text-sm text-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-navy" aria-label={`Replay the test for ${gap.field.toLowerCase()}`}>
+          <button type="button" onClick={() => setRun((n) => n + 1)} className="flex shrink-0 items-center gap-1.5 rounded px-1 text-sm text-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-brand" aria-label={`Replay the test for ${gap.field.toLowerCase()}`}>
             <RotateCcw className="size-3.5" />Replay
           </button>
         ) : null}

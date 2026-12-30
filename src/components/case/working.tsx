@@ -15,13 +15,13 @@ export function Working({ id, events, failed, stalled }: { id: string; events: R
   const stopped = failed || stalled;
   return (
     <section className="pb-16">
-      <h2 className="text-[26px] leading-tight tracking-[-0.03em]">{stopped ? "Iris couldn't finish this file" : "Iris is working on this file"}</h2>
+      <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.02em]">{stopped ? "Iris couldn't finish this file" : "Iris is working on this file"}</h2>
       <p className="mt-1.5 max-w-[60ch] text-soft">{stopped ? "The submission is safe. The free AI models are sometimes too busy to answer, and trying again usually works." : "Each step appears as it happens. It can take from ten seconds to two minutes, depending on how busy the free AI models are."}</p>
       <ol className="mt-6 rounded-xl bg-white p-5 shadow-lift" aria-live="polite">
         <AnimatePresence initial={false}>
           {events.map((e) => (
             <motion.li key={e.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.2, 0.7, 0.2, 1] }} className="flex gap-3 pb-4 last:pb-0">
-              <span className="mt-1 grid size-4 shrink-0 place-items-center rounded-full bg-navy text-white" aria-hidden="true"><Check className="size-2.5" strokeWidth={3} /></span>
+              <span className="mt-1 grid size-4 shrink-0 place-items-center rounded-full bg-[#10a672] text-white" aria-hidden="true"><Check className="size-2.5" strokeWidth={3} /></span>
               <span className="min-w-0"><span className="block">{e.title}</span>{e.detail ? <span className="block text-sm text-soft">{e.detail}</span> : null}<span className="label">{e.actor}</span></span>
             </motion.li>
           ))}

@@ -6,6 +6,8 @@ import { useState } from "react";
 import { Follow } from "@/components/shell/follow";
 import { RunTag } from "@/components/shell/run-tag";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tile } from "@/components/ui/tile";
+import { businessLook } from "@/lib/business-icon";
 import { day, money } from "@/lib/format";
 import { TABS, type Tab } from "@/lib/tabs";
 import type { Case, CaseEvent, Message, Role, SourceRef } from "@/lib/types";
@@ -59,7 +61,7 @@ export function CaseView({ file, role, initialTab, thread, events, stalled }: Pr
             <Link href="/work" className="flex items-center gap-1.5 text-sm text-soft transition-colors hover:text-ink"><ArrowLeft className="size-4" />My work</Link>
             <RunTag run={data.run} />
           </div>
-          <h1 className="text-[34px] leading-[1.08] tracking-[-0.035em] text-balance">{data.insured}</h1>
+          <div className="flex items-center gap-3.5"><Tile {...businessLook(data.business)} className="size-11" /><h1 className="text-[28px] leading-tight font-semibold tracking-[-0.025em] text-balance">{data.insured}</h1></div>
           <ul className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[15px]">
             {read ? <Meta icon={Shield} label="Insured value"><span className="font-medium tabular-nums">{money(data.tiv)}</span></Meta> : null}
             {read && data.startDate ? <Meta icon={CalendarDays} label="Cover starts">{day(data.startDate)}</Meta> : null}
@@ -72,7 +74,7 @@ export function CaseView({ file, role, initialTab, thread, events, stalled }: Pr
             <Tabs value={tab} onValueChange={(next) => changeTab(next as Tab)} className="gap-0">
               <TabsList variant="line" className="h-10! w-full justify-start gap-5 border-b p-0">
                 {TABS.map((t) => (
-                  <TabsTrigger key={t.id} value={t.id} className="h-10 flex-none rounded-none px-0 font-normal after:bottom-[-1px]! after:h-px! after:bg-navy">
+                  <TabsTrigger key={t.id} value={t.id} className="h-10 flex-none rounded-none px-0 font-normal after:bottom-[-1px]! after:h-0.5! after:bg-brand! data-active:font-medium">
                     {t.name}
                     {role === "assistant" && ((t.id === "emails" && data.draft) || (t.id === "brief" && data.tasks.length)) ? <span className="size-1.5 rounded-full bg-person"><span className="sr-only">needs you</span></span> : null}
                   </TabsTrigger>

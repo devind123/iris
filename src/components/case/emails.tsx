@@ -16,7 +16,7 @@ export function Emails({ file, role, thread }: { file: CaseFile; role: Role; thr
           <header className="flex flex-wrap justify-between gap-x-4 text-sm text-soft"><span>{m.sender} to {m.recipient}</span><span className="figure">{m.at}</span></header>
           <h2 className="mt-1">{m.subject}</h2>
           <p className="mt-3 leading-relaxed whitespace-pre-line">{m.body}</p>
-          {m.link ? <p className="mt-4 border-t pt-4 text-sm text-soft">The email includes a private link to a short form. <a href={m.link} target="_blank" className="text-navy underline underline-offset-4">Open it as the broker</a></p> : null}
+          {m.link ? <p className="mt-4 border-t pt-4 text-sm text-soft">The email includes a private link to a short form. <a href={m.link} target="_blank" className="text-brand underline underline-offset-4">Open it as the broker</a></p> : null}
           {m.attachments.length ? <p className="mt-3 text-sm text-soft">Attached: {m.attachments.join(", ")}</p> : null}
         </article>
       ))}

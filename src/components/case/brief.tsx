@@ -1,10 +1,12 @@
 "use client";
 
-import { FileSpreadsheet, FileText } from "lucide-react";
+import { FileSpreadsheet, FileText, Info } from "lucide-react";
 import { useTransition } from "react";
 import { switchRole } from "@/app/actions";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Tile } from "@/components/ui/tile";
 import { ACTION_LABEL } from "@/lib/format";
+import { HOLD_ICON, OUTCOME_TILE } from "@/lib/icons";
 import { PEOPLE } from "@/lib/people";
 import type { Role, SourceRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -23,14 +25,18 @@ export function Brief({ file, role, selected, onSource, onEmails, brokerLink }: 
   const unneeded = gaps.filter((g) => g.result === "not_needed");
   const holding = gaps.filter((g) => g.result === "blocking").length;
   const unverified = data.entry.filter((f) => f.status === "unverified").length;
+  const verdict = status === "decided" && file.decision ? file.decision.action : recommendation?.action;
   return (
     <div className="space-y-12 pb-16">
       <section>
-        <h2 className="text-[26px] leading-tight tracking-[-0.03em]">
+        <div className="flex items-center gap-3">
+          {verdict ? <Tile {...OUTCOME_TILE[verdict]} /> : <Tile icon={HOLD_ICON} hue="yellow" />}
+          <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.02em]">
           {status === "decided" && file.decision ? `Decided: ${ACTION_LABEL[file.decision.action].toLowerCase()}`
             : recommendation ? `Recommended: ${ACTION_LABEL[recommendation.action].toLowerCase()}`
             : "No recommendation yet"}
         </h2>
+        </div>
         <p className="mt-1.5 text-soft">
           {status === "decided" && recommendation ? `Iris recommended ${ACTION_LABEL[recommendation.action].toLowerCase()}. ` : ""}
           {recommendation?.reason ?? `${holding === 1 ? "One missing detail decides" : `${holding} missing details decide`} the outcome, so Iris is not guessing.`}
@@ -44,35 +50,35 @@ export function Brief({ file, role, selected, onSource, onEmails, brokerLink }: 
 
       {data.notices.length ? (
         <section>
-          <h2 className="mb-3 text-lg tracking-[-0.02em]">Worth knowing</h2>
-          <ul className="border-t">{data.notices.map((n) => <li key={n.text} className="border-b py-3"><SourceLink source={n.source} selected={selected} onSource={onSource}>{n.text}</SourceLink></li>)}</ul>
+          <h2 className="mb-3 text-[17px] font-semibold tracking-[-0.015em]">Worth knowing</h2>
+          <ul className="overflow-hidden rounded-xl bg-white shadow-lift">{data.notices.map((n) => <li key={n.text} className="flex gap-3 border-b px-4 py-3.5 last:border-b-0"><Tile icon={Info} hue="indigo" className="size-7 rounded-md [&>svg]:size-4" /><span className="min-w-0 flex-1"><SourceLink source={n.source} selected={selected} onSource={onSource}>{n.text}</SourceLink></span></li>)}</ul>
         </section>
       ) : null}
 
       {gaps.length ? (
         <section>
-          <h2 className="mb-4 text-lg tracking-[-0.02em]">What&apos;s missing, and whether it matters</h2>
+          <h2 className="mb-4 text-[17px] font-semibold tracking-[-0.015em]">What&apos;s missing, and whether it matters</h2>
           <div className="space-y-4">{gaps.filter((g) => g.result !== "not_needed").map((gap) => <GapSweep key={gap.id} gap={gap} />)}</div>
           {unneeded.length ? <p className="mt-4 text-sm text-soft">Also unknown, but it can&apos;t change the decision and isn&apos;t needed later: {unneeded.map((g) => `${g.field.toLowerCase()}${g.subject ? ` of the ${g.subject.split(",")[0].toLowerCase()}` : ""}`).join(", ")}.</p> : null}
         </section>
       ) : null}
 
       <section>
-        <h2 className="mb-1 text-lg tracking-[-0.02em]">Key facts</h2>
+        <h2 className="mb-1 text-[17px] font-semibold tracking-[-0.015em]">Key facts</h2>
         <p className="mb-3 text-sm text-soft">Read from what {data.broker.firm} sent. Select one to see it in the document.</p>
-        <ul className="border-t">
+        <ul className="overflow-hidden rounded-xl bg-white shadow-lift">
           {data.facts.map((fact) => {
             const { source } = fact;
             const on = Boolean(source && selected && source.doc === selected.doc && source.key === selected.key);
             const file = data.documents.find((d) => d.id === source?.doc);
             const Icon = file?.kind === "sheet" ? FileSpreadsheet : FileText;
             return (
-              <li key={fact.id} className="border-b">
+              <li key={fact.id} className="border-b last:border-b-0">
                 <button type="button" disabled={!source} aria-pressed={on} onClick={() => source && onSource(source)}
-                  className={cn("grid w-full items-center gap-x-6 gap-y-1 px-3 py-3 text-left transition-colors enabled:cursor-pointer enabled:hover:bg-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy sm:grid-cols-[140px_minmax(0,1fr)_auto]", on && "bg-sky/60 enabled:hover:bg-sky/60")}>
+                  className={cn("grid w-full items-center gap-x-6 gap-y-1 px-4 py-3 text-left transition-colors enabled:cursor-pointer enabled:hover:bg-paper focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand sm:grid-cols-[140px_minmax(0,1fr)_auto]", on && "bg-brand-tint enabled:hover:bg-brand-tint")}>
                   <span className="text-sm text-soft">{fact.label}</span>
                   <span><span className="font-medium tabular-nums">{fact.value}</span>{fact.note ? <span className="block text-sm text-soft">{fact.note}</span> : null}</span>
-                  {file ? <span className="flex items-center gap-1.5 text-[13px] text-soft"><Icon className="size-3.5" strokeWidth={1.75} aria-hidden="true" />{file.name}</span> : null}
+                  {file ? <span className="flex items-center gap-1.5 text-[13px] text-soft"><Icon className={cn("size-3.5", file.kind === "sheet" ? "text-[#047857]" : "text-[#c2410c]")} strokeWidth={1.75} aria-hidden="true" />{file.name}</span> : null}
                 </button>
               </li>
             );

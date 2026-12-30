@@ -31,9 +31,9 @@ export function SourcePanel({ caseId, documents, source, onSelect, open, onClose
       <div className="flex items-start gap-2 border-b px-5 py-3">
         <div className="flex flex-1 flex-wrap gap-1" role="group" aria-label="Documents">
           {documents.map((d) => (
-            <button key={d.id} type="button" aria-pressed={d.id === doc.id} onClick={() => onSelect({ doc: d.id, key: "", where: d.name })}
-              className={cn("rounded-md px-2.5 py-1.5 text-[13px] text-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-navy", d.id === doc.id && "bg-white text-ink shadow-[0_0_0_1px_var(--line)]")}>
-              {d.name}
+            <button key={d.id} type="button" title={d.name} aria-pressed={d.id === doc.id} onClick={() => onSelect({ doc: d.id, key: "", where: d.name })}
+              className={cn("rounded-md px-2.5 py-1.5 text-[13px] text-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-brand", d.id === doc.id && "bg-white text-ink shadow-[0_0_0_1px_var(--line)]")}>
+              {d.name.replace(/\.\w+$/, "")}
             </button>
           ))}
         </div>
@@ -61,7 +61,7 @@ function Pages({ caseId, doc, mark }: { caseId: string; doc: Extract<Doc, { kind
           <img src={`/api/cases/${caseId}/docs/${doc.id}/${i + 1}`} alt={`${doc.name}, page ${i + 1}`} className="block w-full" />
           {box && Number(on) === i + 1 ? (
             <motion.span key={mark} data-marked initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.35, ease: [0.2, 0.7, 0.2, 1] }}
-              className="absolute rounded-[3px] bg-[#7fc4ff]/30 shadow-[0_0_0_2px_var(--navy)] mix-blend-multiply" style={{ left: `${x - 0.6}%`, top: `${y - 0.35}%`, width: `${w + 1.2}%`, height: `${h + 0.7}%` }} />
+              className="absolute rounded-[3px] bg-[#a5a8ff]/30 shadow-[0_0_0_2px_var(--brand)] mix-blend-multiply" style={{ left: `${x - 0.6}%`, top: `${y - 0.35}%`, width: `${w + 1.2}%`, height: `${h + 0.7}%` }} />
           ) : null}
         </div>
       ))}
@@ -83,7 +83,7 @@ function Sheet({ doc, mark }: { doc: Extract<Doc, { kind: "sheet" }>; mark: stri
               {r.cells.map((value, i) => {
                 const on = r.key === row && (doc.columns[i] === column || !column);
                 return (
-                  <td key={doc.columns[i]} data-marked={on || undefined} className={cn("max-w-[260px] border-r border-b px-2.5 py-1.5 whitespace-nowrap tabular-nums transition-colors duration-300 last:border-r-0", on && "bg-sky shadow-[inset_0_0_0_2px_var(--navy)]")}>
+                  <td key={doc.columns[i]} data-marked={on || undefined} className={cn("max-w-[260px] border-r border-b px-2.5 py-1.5 whitespace-nowrap tabular-nums transition-colors duration-300 last:border-r-0", on && "bg-brand-tint shadow-[inset_0_0_0_2px_var(--brand)]")}>
                     {value ? (/^\d{5,}$/.test(value) ? Number(value).toLocaleString("en-US") : value) : on ? <span className="text-soft">blank</span> : ""}
                   </td>
                 );

@@ -12,7 +12,7 @@ export function ReplyForm({ token, questions }: { token: string; questions: stri
   if (state && "sent" in state) {
     return (
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.2, 0.7, 0.2, 1] }} className="rounded-2xl bg-white p-7 shadow-lift" role="status">
-        <span className="grid size-9 place-items-center rounded-full bg-navy text-white"><Check className="size-5" /></span>
+        <span className="grid size-9 place-items-center rounded-full bg-brand text-white"><Check className="size-5" /></span>
         <h2 className="mt-4 text-[24px] tracking-[-0.03em]">Thank you, that&apos;s sent</h2>
         <p className="mt-1.5 text-soft">We&apos;ll be in touch. You can close this page.</p>
       </motion.div>

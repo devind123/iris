@@ -7,15 +7,15 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist);
+  --font-sans: var(--font-dm-sans);
   --font-mono: var(--font-jetbrains);
-  --font-heading: var(--font-geist);
+  --font-heading: var(--font-dm-sans);
   --color-paper: var(--paper);
   --color-ink: var(--ink);
   --color-soft: var(--soft);
   --color-line: var(--line);
-  --color-navy: var(--navy);
-  --color-sky: var(--sky);
+  --color-brand: var(--brand);
+  --color-brand-tint: var(--brand-tint);
   --color-person: var(--person);
   --color-person-ink: var(--person-ink);
   --color-person-tint: var(--person-tint);
@@ -25,9 +25,12 @@
   --color-refer-tint: var(--refer-tint);
   --color-decline: var(--decline);
   --color-decline-tint: var(--decline-tint);
-  --color-night: var(--night);
-  --shadow-press: 0 1px 2px #043e771a, 0 0 0 1px #043e7714;
-  --shadow-lift: 0 0 0 1px #043e770f, 0 2px 6px #043e770a, 0 14px 34px #043e7714;
+  --color-quote-line: var(--quote-line);
+  --color-refer-line: var(--refer-line);
+  --color-decline-line: var(--decline-line);
+  --color-person-line: var(--person-line);
+  --shadow-press: 0 1px 2px #22211f0f;
+  --shadow-lift: 0 0 0 1px var(--line), 0 1px 2px #22211f0f;
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -54,26 +57,30 @@
 }
 
 :root {
-  /* Iris palette. Orange means "a person is needed" and nothing else. */
-  --paper: #fafaf9;
-  --ink: #1f2022;
-  --soft: #6b675f;
-  --line: #e3e1de;
-  --navy: #043e77;
-  --sky: #e1eefa;
-  --person: #fe4b1e;
-  --person-ink: #b83410;
-  --person-tint: #ffeee6;
-  /* One colour for each outcome, from the deeper end of the same palette. */
-  --quote: #17633f;
-  --quote-tint: #e0f1e7;
-  --refer: #1a5a9e;
-  --refer-tint: #dfecfa;
-  --decline: #7d2f2f;
-  --decline-tint: #f6e5e2;
-  --night: #031f45;
+  /* A neutral base, with colour kept for tiles, status and selection. */
+  --paper: #fafafa;
+  --ink: #22211f;
+  --soft: #66625c;
+  --line: #e9e7e2;
+  --brand: #4547e8;
+  --brand-tint: #eef0ff;
+  /* Amber means "a person is needed" and nothing else. */
+  --person: #db7706;
+  --person-ink: #a84d06;
+  --person-tint: #fffbeb;
+  --person-line: #fde38a;
+  /* One colour for each outcome: text, fill and border. */
+  --quote: #047857;
+  --quote-tint: #ecfdf5;
+  --quote-line: #a7f3d0;
+  --refer: #1d4ed8;
+  --refer-tint: #eff6ff;
+  --refer-line: #bfdbfe;
+  --decline: #b91c1c;
+  --decline-tint: #fef2f2;
+  --decline-line: #fecaca;
 
-  --background: var(--paper);
+  --background: #ffffff;
   --foreground: var(--ink);
   --card: #ffffff;
   --card-foreground: var(--ink);
@@ -81,17 +88,17 @@
   --popover-foreground: var(--ink);
   --primary: var(--ink);
   --primary-foreground: #ffffff;
-  --secondary: #f1f0ee;
+  --secondary: #f5f4f2;
   --secondary-foreground: var(--ink);
-  --muted: #f4f3f1;
+  --muted: #f6f5f4;
   --muted-foreground: var(--soft);
-  --accent: #f1f0ee;
+  --accent: #f5f4f2;
   --accent-foreground: var(--ink);
-  --destructive: #a3260a;
+  --destructive: #b91c1c;
   --border: var(--line);
-  --input: #cfccc7;
-  --ring: var(--navy);
-  --radius: 0.5rem;
+  --input: #d6d3cc;
+  --ring: var(--brand);
+  --radius: 0.625rem;
   --ease-iris: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -111,6 +118,15 @@
 @layer utilities {
   .label {
     @apply text-xs leading-4 text-soft;
+  }
+  /* A fine grid under a faint violet and mint light, fading out down the page. */
+  .glow {
+    background:
+      radial-gradient(42% 70% at 12% 0%, #c9b8ff59, transparent 70%),
+      radial-gradient(40% 75% at 88% 0%, #a8efdc66, transparent 70%),
+      linear-gradient(to right, #22211f0d 1px, transparent 1px) 0 0 / 84px 84px,
+      linear-gradient(to bottom, #22211f0d 1px, transparent 1px) 0 0 / 84px 84px;
+    mask-image: linear-gradient(to bottom, #000 10%, transparent);
   }
   .figure {
     @apply text-[13px] tabular-nums;
