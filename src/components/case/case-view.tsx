@@ -20,10 +20,12 @@ import { SourcePanel } from "./source-panel";
 import { Working } from "./working";
 
 export type CaseFile = Omit<Case, "receivedAt">;
+/** The next file waiting for the person who is looking. */
+export type NextFile = { id: string; insured: string; business: string | null } | null;
 export type ThreadItem = Omit<Message, "at"> & { at: string };
 export type RecordItem = Omit<CaseEvent, "at"> & { at: string };
 
-type Props = { file: CaseFile; role: Role; initialTab: Tab; thread: ThreadItem[]; events: RecordItem[]; stalled: boolean };
+type Props = { file: CaseFile; role: Role; next: NextFile; initialTab: Tab; thread: ThreadItem[]; events: RecordItem[]; stalled: boolean };
 
 /** Where to look first: what a person has to check, then what holds the file, then the first fact. */
 const firstSource = ({ data }: CaseFile): SourceRef | null => {
@@ -35,7 +37,7 @@ const Meta = ({ icon: Icon, label, children }: { icon: LucideIcon; label: string
   <li className="flex items-center gap-1.5" title={label}><Icon className="size-4 shrink-0 text-[#a8a298]" strokeWidth={1.75} aria-hidden="true" /><span className="sr-only">{label}: </span>{children}</li>
 );
 
-export function CaseView({ file, role, initialTab, thread, events, stalled }: Props) {
+export function CaseView({ file, role, next, initialTab, thread, events, stalled }: Props) {
   const { data, status } = file;
   const [tab, setTab] = useState<Tab>(initialTab);
   const [picked, setPicked] = useState<SourceRef | null>(null);
@@ -80,7 +82,7 @@ export function CaseView({ file, role, initialTab, thread, events, stalled }: Pr
                   </TabsTrigger>
                 ))}
               </TabsList>
-              <TabsContent value="brief" className="pt-8 text-base"><Brief file={file} role={role} selected={source} onSource={show} onEmails={() => changeTab("emails")} brokerLink={thread.findLast((m) => m.link)?.link ?? null} /></TabsContent>
+              <TabsContent value="brief" className="pt-8 text-base"><Brief file={file} role={role} next={next} selected={source} onSource={show} onEmails={() => changeTab("emails")} brokerLink={thread.findLast((m) => m.link)?.link ?? null} /></TabsContent>
               <TabsContent value="entry" className="pt-8 text-base"><Entry file={file} selected={source} onSource={show} /></TabsContent>
               <TabsContent value="emails" className="pt-8 text-base"><Emails file={file} role={role} thread={thread} /></TabsContent>
               <TabsContent value="record" className="pt-8 text-base"><Record id={file.id} events={events} /></TabsContent>

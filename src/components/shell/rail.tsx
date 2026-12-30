@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsLeft, ChevronsRight, ChevronsUpDown, Clock, Inbox, ListChecks } from "lucide-react";
+import { ChevronsUpDown, Clock, Inbox, ListChecks, PanelLeftClose, PanelLeftOpen, Plus, Zap } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTransition } from "react";
@@ -8,25 +8,34 @@ import { switchRole } from "@/app/actions";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tile } from "@/components/ui/tile";
+import { businessLook } from "@/lib/business-icon";
 import { PEOPLE, ROLES } from "@/lib/people";
 import type { Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
+import { Search } from "./search";
+import type { FileLink, LiveRuns } from "./shell";
 
-type Props = { role: Role; waiting: number; collapsed: boolean; onToggle: () => void };
+/** How many waiting files to list before pointing to My work. */
+const SHOWN = 5;
 
-export function Rail({ role, waiting, collapsed, onToggle }: Props) {
+type Props = { role: Role; files: FileLink[]; liveRuns: LiveRuns; collapsed: boolean; onToggle: () => void };
+
+export function Rail({ role, files, liveRuns, collapsed, onToggle }: Props) {
   const path = usePathname();
   const [pending, start] = useTransition();
   const me = PEOPLE[role];
+  const mine = files.filter((f) => f.mine);
+  const listed = mine.slice(0, SHOWN);
   // Collapsing only applies to the side panel. On phones it is a top bar.
   const hide = collapsed && "md:hidden";
   const links = [
-    { href: "/work", name: "My work", icon: ListChecks, on: path.startsWith("/work") || path.startsWith("/cases"), count: waiting },
-    { href: "/inbox", name: "Inbox", icon: Inbox, on: path.startsWith("/inbox"), count: 0 },
+    { href: "/work", name: "My work", icon: ListChecks, on: path.startsWith("/work") || (path.startsWith("/cases") && !listed.some((f) => path === `/cases/${f.id}`)), count: mine.length },
+    { href: "/inbox", name: "Inbox", icon: Inbox, on: path === "/inbox", count: 0 },
     { href: "/time", name: "Time", icon: Clock, on: path.startsWith("/time"), count: 0 },
   ];
-  const Arrow = collapsed ? ChevronsRight : ChevronsLeft;
+  const Arrow = collapsed ? PanelLeftOpen : PanelLeftClose;
 
   return (
     <aside className="flex flex-wrap items-center gap-2 border-b bg-paper px-4 py-3 md:sticky md:top-0 md:h-dvh md:flex-col md:flex-nowrap md:items-stretch md:gap-0 md:overflow-hidden md:border-r md:border-b-0 md:px-3 md:py-4">
@@ -46,7 +55,15 @@ export function Rail({ role, waiting, collapsed, onToggle }: Props) {
         </span>
       </div>
 
-      <nav className="order-last flex w-full gap-1 md:order-none md:mt-6 md:flex-col" aria-label="Main">
+      <div className="ml-auto md:mt-5 md:ml-0">
+        <Link href="/inbox/new" aria-current={path === "/inbox/new" ? "page" : undefined} title={collapsed ? "Send a submission" : undefined}
+          className={cn("mb-1.5 hidden h-9 items-center gap-2.5 rounded-md bg-white px-2.5 text-sm font-medium shadow-lift transition-shadow hover:shadow-[0_0_0_1px_#d6d3cc,0_2px_6px_#22211f14] focus-visible:outline-2 focus-visible:outline-brand md:flex", collapsed && "md:justify-center md:px-0")}>
+          <Plus className="size-4 shrink-0 text-brand" strokeWidth={2.25} /><span className={cn("whitespace-nowrap", collapsed && "md:sr-only")}>Send a submission</span>
+        </Link>
+        <Search files={files} collapsed={collapsed} />
+      </div>
+
+      <nav className="order-last flex w-full gap-1 md:order-none md:mt-3 md:flex-col md:border-t md:pt-3" aria-label="Main">
         {links.map(({ href, name, icon: Icon, on, count }) => (
           <Link
             key={href} href={href} aria-current={on ? "page" : undefined} title={collapsed ? name : undefined}
@@ -60,7 +77,32 @@ export function Rail({ role, waiting, collapsed, onToggle }: Props) {
         ))}
       </nav>
 
-      <div className="ml-auto md:mt-auto md:ml-0">
+      {listed.length ? (
+        <nav className="hidden min-h-0 overflow-y-auto md:mt-5 md:block" aria-label="Next for you">
+          <p className={cn("mb-1.5 px-2.5 text-xs text-soft", hide)}>Next for you</p>
+          <ul className="space-y-0.5">
+            {listed.map((f) => {
+              const on = path === `/cases/${f.id}`;
+              return (
+                <li key={f.id}>
+                  <Link href={`/cases/${f.id}`} aria-current={on ? "page" : undefined} title={f.insured}
+                    className={cn("flex h-9 items-center gap-2.5 rounded-md px-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand", on ? "bg-[#e9e8e6] font-medium" : "text-soft hover:bg-[#f1f0ee] hover:text-ink", collapsed && "md:justify-center md:px-0")}>
+                    <Tile {...businessLook(f.business)} className="size-6 rounded-md [&>svg]:size-3.5" /><span className={cn("truncate", collapsed && "md:sr-only")}>{f.insured}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          {mine.length > SHOWN ? <Link href="/work" className={cn("mt-1 block rounded-md px-2.5 py-1.5 text-[13px] text-soft hover:text-ink", hide)}>{mine.length - SHOWN} more in My work</Link> : null}
+        </nav>
+      ) : null}
+
+      <div className="md:mt-auto md:pt-4">
+        <div className={cn("mb-2 hidden rounded-lg border bg-white px-3 py-2.5 md:block", hide)} title="Each live run has the real agents read a submission. The AI is free, so runs are limited.">
+          <p className="flex items-center gap-2 text-[13px]"><Zap className="size-3.5 text-[#6d28d9]" strokeWidth={2} aria-hidden="true" />Live runs<span className="ml-auto font-medium tabular-nums">{liveRuns.left} of {liveRuns.of}</span></p>
+          <span className="mt-2 block h-1 overflow-hidden rounded-full bg-[#e9e8e6]" aria-hidden="true"><span className="block h-full rounded-full bg-[#7c4fe0]" style={{ width: `${(liveRuns.left / liveRuns.of) * 100}%` }} /></span>
+          <p className="mt-1.5 text-xs text-soft">{liveRuns.left ? "left today" : "More tomorrow. Recorded cases still work."}</p>
+        </div>
         <DropdownMenu>
           <DropdownMenuTrigger className={cn("flex w-full cursor-pointer items-center gap-2.5 rounded-md p-1.5 text-left transition-colors hover:bg-[#f1f0ee] focus-visible:outline-2 focus-visible:outline-brand", pending && "opacity-60", collapsed && "md:justify-center")}>
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#ebe4ff] text-xs font-medium text-[#6d28d9]">{me.initials}</span>

@@ -10,16 +10,16 @@ import { HOLD_ICON, OUTCOME_TILE } from "@/lib/icons";
 import { PEOPLE } from "@/lib/people";
 import type { Role, SourceRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import type { CaseFile } from "./case-view";
+import type { CaseFile, NextFile } from "./case-view";
 import { Checks } from "./checks";
 import { DecisionPanel } from "./decision-panel";
 import { GapSweep } from "./gap-sweep";
 import { SourceLink } from "./source-link";
 import { TaskCard } from "./task-card";
 
-type Props = { file: CaseFile; role: Role; selected: SourceRef | null; onSource: (ref: SourceRef) => void; onEmails: () => void; brokerLink: string | null };
+type Props = { file: CaseFile; role: Role; next: NextFile; selected: SourceRef | null; onSource: (ref: SourceRef) => void; onEmails: () => void; brokerLink: string | null };
 
-export function Brief({ file, role, selected, onSource, onEmails, brokerLink }: Props) {
+export function Brief({ file, role, next, selected, onSource, onEmails, brokerLink }: Props) {
   const { data, status } = file;
   const { recommendation, gaps, checks, rulesVersion } = data.assessment!;
   const unneeded = gaps.filter((g) => g.result === "not_needed");
@@ -43,7 +43,7 @@ export function Brief({ file, role, selected, onSource, onEmails, brokerLink }: 
           {unverified && status === "ready" ? ` ${unverified === 1 ? "One value is" : `${unverified} values are`} unverified.` : ""}
         </p>
         {data.summary ? <p className="mt-4 max-w-[64ch]">{data.summary}</p> : null}
-        {status === "ready" || status === "decided" ? <DecisionPanel file={file} role={role} />
+        {status === "ready" || status === "decided" ? <DecisionPanel file={file} role={role} next={next} />
           : data.tasks.length ? data.tasks.map((t) => <TaskCard key={t.gap} id={file.id} task={t} role={role} onSource={onSource} />)
           : <Blocked file={file} role={role} onEmails={onEmails} brokerLink={brokerLink} />}
       </section>

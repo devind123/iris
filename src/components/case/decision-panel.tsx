@@ -2,27 +2,30 @@
 
 import { Check, FileText, Folder, UserRound, X } from "lucide-react";
 import * as motion from "motion/react-client";
+import Link from "next/link";
 import { useId, useState, useTransition } from "react";
 import { decide, switchRole } from "@/app/actions";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { referTo } from "@/lib/authority";
 import { Tile } from "@/components/ui/tile";
+import { businessLook } from "@/lib/business-icon";
 import { ACTION_LABEL } from "@/lib/format";
 import { OUTCOME_TILE } from "@/lib/icons";
 import { PEOPLE } from "@/lib/people";
 import type { Action, Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import type { CaseFile } from "./case-view";
+import type { CaseFile, NextFile } from "./case-view";
 
 const MOVE = { duration: 0.45, ease: [0.2, 0.7, 0.2, 1] as const };
 
 /* The three choices look the same on purpose. The recommendation is stated
    above them, and the person picks without being nudged by a bigger button. */
-export function DecisionPanel({ file, role }: { file: CaseFile; role: Role }) {
+export function DecisionPanel({ file, role, next: nextFile }: { file: CaseFile; role: Role; next: NextFile }) {
   const [picked, setPicked] = useState<Action | null>(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [referred, setReferred] = useState(false);
   const [pending, start] = useTransition();
   const field = useId();
 
@@ -48,7 +51,7 @@ export function DecisionPanel({ file, role }: { file: CaseFile; role: Role }) {
     setError(null);
     const result = await decide({ id: file.id, action: picked, reason });
     if ("error" in result) setError(result.error);
-    else { setPicked(null); setReason(""); }
+    else { setReferred(picked === "refer"); setPicked(null); setReason(""); }
   });
 
   return (
@@ -88,6 +91,19 @@ export function DecisionPanel({ file, role }: { file: CaseFile; role: Role }) {
             <Button type="button" size="lg" variant="ghost" disabled={pending} onClick={() => { setPicked(null); setError(null); }}>Cancel</Button>
           </div>
         </form>
+      ) : null}
+
+      {(decided || referred) && !mine && role !== "compliance" ? (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+          {nextFile ? (
+            <>
+              <span className="flex min-w-0 items-center gap-3"><Tile {...businessLook(nextFile.business)} className="size-9" /><span className="min-w-0"><span className="block text-[13px] leading-5 text-soft">Next for you</span><span className="block truncate leading-5 font-medium">{nextFile.insured}</span></span></span>
+              <Link href={`/cases/${nextFile.id}`} className={buttonVariants({ size: "lg", className: "px-4" })}>Open next file</Link>
+            </>
+          ) : (
+            <><p className="text-soft">Nothing else is waiting for you.</p><Link href="/work" className={buttonVariants({ variant: "outline", size: "lg", className: "px-4" })}>Back to My work</Link></>
+          )}
+        </div>
       ) : null}
 
       {!mine && !decided ? (

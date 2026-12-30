@@ -42,7 +42,7 @@ export default async function WorkPage({ searchParams }: { searchParams: Promise
       <Follow on={cases.some((c) => c.status === "working")} />
       <header className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.025em]">{mine.length === 0 ? "Nothing needs you right now" : `${mine.length} ${mine.length === 1 ? "file needs" : "files need"} you`}</h1>
-        <Link href="/inbox/new" className={cn(buttonVariants({ variant: "outline" }), "h-9 px-3.5")}>Send a submission</Link>
+        <Link href="/inbox/new" className={cn(buttonVariants({ variant: "outline" }), "h-9 px-3.5 md:hidden")}>Send a submission</Link>
       </header>
 
       <nav className="mt-7 mb-8 grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Filter by who has the file">

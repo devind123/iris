@@ -142,7 +142,11 @@ describe("store", () => {
     expect(await store.claim(ws, id)).not.toBeNull();
   });
   it("limits live runs for each visitor", async () => {
-    for (let i = 0; i < LIVE_LIMITS.perVisitor; i++) await store.openLive(ws, { sampleId: DELMAR });
+    expect(await store.liveRunsLeft(ws)).toBe(LIVE_LIMITS.perVisitor);
+    await store.openLive(ws, { sampleId: DELMAR });
+    expect(await store.liveRunsLeft(ws)).toBe(LIVE_LIMITS.perVisitor - 1);
+    for (let i = 1; i < LIVE_LIMITS.perVisitor; i++) await store.openLive(ws, { sampleId: DELMAR });
+    expect(await store.liveRunsLeft(ws)).toBe(0);
     await expect(store.openLive(ws, { sampleId: DELMAR })).rejects.toThrow("today's");
   });
   it("gives files only to the workspace that owns them, and only the attached ones", async () => {

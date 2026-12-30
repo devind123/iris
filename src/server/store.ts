@@ -11,6 +11,9 @@ import { ARRIVED, emptyCase, recordedRuns, sampleFile, sampleMail, type Mail } f
 export class UserError extends Error {}
 
 export const LIVE_LIMITS = { perVisitor: 8, perDay: 60 };
+const liveRunsUsed = async (sql: Sql, ws: string) =>
+  (await sql.query<{ mine: number; all: number }>(
+    `select count(*) filter (where workspace_id = $1)::int as mine, count(*)::int as all from live_runs where at > now() - interval '24 hours'`, [ws])).rows[0];
 const LINK_DAYS = 14;
 const INBOX = "submissions@tarnfield.example";
 const CASE = `id, status, route, data, decision, received_at as "receivedAt"`;
@@ -58,8 +61,7 @@ export function createStore(db: Db) {
       return db.transaction(async (sql) => {
         // One at a time, so two requests can't both take the last place.
         await sql.query(`select pg_advisory_xact_lock(4748)`);
-        const used = (await sql.query<{ mine: number; all: number }>(
-          `select count(*) filter (where workspace_id = $1)::int as mine, count(*)::int as all from live_runs where at > now() - interval '24 hours'`, [ws])).rows[0];
+        const used = await liveRunsUsed(sql, ws);
         if (used.mine >= LIVE_LIMITS.perVisitor) throw new UserError(`You have used today's ${LIVE_LIMITS.perVisitor} live runs. The recorded cases still work.`);
         if (used.all >= LIVE_LIMITS.perDay) throw new UserError("Today's free AI allowance is used up. The recorded cases still work, and live runs return tomorrow.");
         const sampleId = "sampleId" in input ? input.sampleId : null;
@@ -72,6 +74,12 @@ export function createStore(db: Db) {
         await sql.query(`insert into live_runs (workspace_id) values ($1)`, [ws]);
         return id;
       });
+    },
+
+    /** How many live runs this visitor can still start, counting the allowance everyone shares. */
+    async liveRunsLeft(ws: string) {
+      const used = await liveRunsUsed(db, ws);
+      return Math.max(0, Math.min(LIVE_LIMITS.perVisitor - used.mine, LIVE_LIMITS.perDay - used.all));
     },
 
     /** Takes the case for one agent run. Returns null if another run has it. */
