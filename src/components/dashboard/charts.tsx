@@ -12,7 +12,7 @@ export function Card({ title, about, children, className }: { title: string; abo
   );
 }
 
-export type Figure = { icon: LucideIcon; hue: Hue; name: string; value: string; note: string; about?: string };
+type Figure = { icon: LucideIcon; hue: Hue; name: string; value: string; note: string; about?: string };
 
 /** The headline numbers, four across. */
 export function Figures({ items }: { items: Figure[] }) {

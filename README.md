@@ -76,7 +76,7 @@ The gap test itself agrees with a separate brute-force version of the rules on 1
 
 ```bash
 pnpm install
-echo "GOOGLE_GENERATIVE_AI_API_KEY=your-key" > .env.local
+cp .env.example .env.local   # then add your Gemini key
 pnpm dev
 ```
 
@@ -84,6 +84,7 @@ Without `DATABASE_URL`, Iris runs Postgres inside the app and stores it in `.dat
 
 | Command | What it does |
 |---|---|
+| `pnpm check` | Checks types and style, and runs the tests |
 | `pnpm test` | Runs the automated tests. No AI key needed |
 | `pnpm evaluate` | Reads the nine samples with the real models and scores them. Add `--heldout` for the twenty |
 | `pnpm record` | Saves new recorded runs |

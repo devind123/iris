@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 /* A tint with a border of the same hue. Amber is kept for the one thing that
    should catch the eye: a person is needed. */
-export const TONES = {
+const TONES = {
   quote: "border-quote-line bg-quote-tint text-quote",
   refer: "border-refer-line bg-refer-tint text-refer",
   decline: "border-decline-line bg-decline-tint text-decline",

@@ -84,14 +84,14 @@ describe("questions and unread emails in the store", () => {
   it("keeps answered questions with their case and stops at the daily limit", async () => {
     const other = crypto.randomUUID();
     await store.ensureWorkspace(other);
-    const id = await store.startQuestion(other, ORRIN, "Why?");
+    const id = await store.startQuestion({ workspace: other }, ORRIN, "Why?");
     expect(await store.listQuestions(other, ORRIN)).toHaveLength(0);
     const saved = { answer: "Because.", sources: [{ tab: "brief" as const, label: "Rules" }], view: { kind: "bars" as const, title: "Paid", money: true, items: [{ label: "Leak", value: 5 }] }, tests: [{ change: "Roof year 2001", outcome: "refer" as const, note: "Old roof." }] };
     await store.answerQuestion(other, id, saved);
     expect(await store.listQuestions(other, ORRIN)).toEqual([{ id, question: "Why?", ...saved }]);
     expect(await store.listQuestions(ws, ORRIN)).toHaveLength(0);
-    for (let i = 1; i < ASK_LIMITS.perVisitor; i++) await store.startQuestion(other, ORRIN, "Again?");
-    await expect(store.startQuestion(other, ORRIN, "One more?")).rejects.toThrow(/questions/);
+    for (let i = 1; i < ASK_LIMITS.perVisitor; i++) await store.startQuestion({ workspace: other }, ORRIN, "Again?");
+    await expect(store.startQuestion({ workspace: other }, ORRIN, "One more?")).rejects.toThrow(/questions/);
   });
   it("marks one email as read, and only in its own workspace", async () => {
     const other = crypto.randomUUID();

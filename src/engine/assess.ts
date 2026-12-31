@@ -10,7 +10,7 @@ import { isUnknown, type Building, type Claim, type KnownBuilding, type KnownCla
 const MAX_COMBINATIONS = 50_000;
 const EARLIEST_YEAR = 1900;
 
-export type GapResult = "blocking" | "non_blocking" | "not_needed";
+type GapResult = "blocking" | "non_blocking" | "not_needed";
 export type Sweep =
   | { kind: "scale"; segments: { from: number; to: number; outcome: Action; route: Decider }[] }
   | { kind: "options"; options: { label: string; outcome: Action; route: Decider }[] };

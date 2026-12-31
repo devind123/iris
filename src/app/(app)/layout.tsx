@@ -7,8 +7,8 @@ import { session } from "@/server/session";
 export const maxDuration = 300;
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const [{ store, workspace, role }, jar] = await Promise.all([session(), cookies()]);
-  const [cases, left, fresh] = await Promise.all([store.listCases(workspace), store.liveRunsLeft(workspace), store.countNew(workspace)]);
+  const [{ store, workspace, role, who }, jar] = await Promise.all([session(), cookies()]);
+  const [cases, left, fresh] = await Promise.all([store.listCases(workspace), store.liveRunsLeft(who), store.countNew(workspace)]);
   const files = cases.map((c) => {
     const { label, tone, outcome } = rowFor(c, role);
     return { id: c.id, insured: c.data.insured, business: c.data.business, broker: c.data.broker.firm, label, tone, outcome, mine: needsRole(c, role) };

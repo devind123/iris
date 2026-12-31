@@ -5,7 +5,7 @@ import type { Maybe, Submission, Building } from "../src/engine/submission.ts";
    one; see README for it, and for what was fixed afterwards. */
 
 const MISSING = { unknown: "missing" } as const;
-export type Layout = "pdf-table" | "split-values" | "thousands" | "one-document" | "plain-sheet" | "claims-sheet";
+type Layout = "pdf-table" | "split-values" | "thousands" | "one-document" | "plain-sheet" | "claims-sheet";
 export type Loc = { name: string; street: string; city: string; state: string; zip: string; use: string; value: number; built: number | null; roof: number | null; area: number; spr: boolean | null; warehouse?: boolean; rewired?: number | null };
 export type Spec = {
   id: string; layout: Layout; insured: string; business: string; industry: string; start: string; revenue: number; payroll: number | null;

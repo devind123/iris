@@ -11,6 +11,7 @@ import { ModelsUnavailable } from "@/agents/models";
 import { isRole } from "@/lib/people";
 import type { Turn } from "@/lib/types";
 import { db } from "@/server/db";
+import { logError } from "@/server/log";
 import { wakeAgent } from "@/server/run";
 import { session } from "@/server/session";
 import { createStore, UserError, type Store } from "@/server/store";
@@ -22,7 +23,7 @@ async function attempt(run: () => Promise<void>): Promise<Result> {
     await run();
   } catch (error) {
     if (error instanceof UserError) return { error: error.message };
-    console.error(error);
+    logError("action", error);
     return { error: "Something went wrong and nothing was saved. Please try again." };
   }
   refresh();
@@ -32,15 +33,16 @@ async function attempt(run: () => Promise<void>): Promise<Result> {
 /** Lets the agent work after the page has answered. The case page follows along. */
 const inBackground = (store: Store, workspace: string, id: string, wake: Wake) => after(() => wakeAgent(store, workspace, id, wake));
 
+const ROLE_COOKIE = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 30 } as const;
 export async function switchRole(role: string) {
   if (!isRole(role)) return;
-  (await cookies()).set("iris_role", role, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
+  (await cookies()).set("iris_role", role, ROLE_COOKIE);
   refresh();
 }
 
 /** From the welcome page: take a role and go to the right screen. */
 export async function startAs(role: string, to: string) {
-  if (isRole(role)) (await cookies()).set("iris_role", role, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
+  if (isRole(role)) (await cookies()).set("iris_role", role, ROLE_COOKIE);
   redirect(/^\/(cases|inbox|work)[\w/?=-]*$/.test(to) ? to : "/work");
 }
 
@@ -72,8 +74,8 @@ export async function answerTask(input: z.infer<typeof TaskInput>) {
     const parsed = TaskInput.safeParse(input);
     if (!parsed.success) throw new UserError("Enter a value first.");
     const { id, gap, value } = parsed.data;
-    const { store, workspace, role } = await session();
-    await store.answerTask(workspace, id, role, gap, value);
+    const { store, workspace, role, who } = await session();
+    await store.answerTask(who, id, role, gap, value);
     inBackground(store, workspace, id, "person");
   });
 }
@@ -82,16 +84,17 @@ export async function answerTask(input: z.infer<typeof TaskInput>) {
 export async function retry(input: string) {
   return attempt(async () => {
     const id = Id.parse(input);
-    const { store, workspace } = await session();
+    const { store, workspace, who } = await session();
+    await store.restart(who, id);
     inBackground(store, workspace, id, "arrived");
   });
 }
 
 export async function runSample(input: string): Promise<{ error: string }> {
-  const { store, workspace } = await session();
+  const { store, workspace, who } = await session();
   let id: string;
   try {
-    id = await store.openLive(workspace, { sampleId: Id.parse(input) });
+    id = await store.openLive(who, { sampleId: Id.parse(input) });
   } catch (error) {
     if (error instanceof UserError) return { error: error.message };
     throw error;
@@ -114,21 +117,22 @@ export async function askIris(input: z.infer<typeof AskInput>): Promise<{ error:
   const parsed = AskInput.safeParse(input);
   if (!parsed.success) return { error: "Ask a question of up to 400 characters." };
   const { id, question } = parsed.data;
-  const { store, workspace } = await session();
+  const { store, workspace, who } = await session();
   try {
     const [file, thread, events, before] = await Promise.all([store.getCase(workspace, id), store.listThread(workspace, id), store.listEvents(workspace, id), store.listQuestions(workspace, id)]);
     if (!file) return { error: "This case no longer exists." };
     if (!file.data.submission) return { error: "Iris is still reading this file. Ask again in a moment." };
     const names = thread.filter((m) => m.direction === "in").flatMap((m) => m.attachments);
     const files = await Promise.all(names.map(async (name) => ({ name, bytes: (await store.getFile(workspace, file, name)) ?? new Uint8Array() })));
-    const turn = await store.startQuestion(workspace, id, question);
+    const turn = await store.startQuestion(who, id, question);
     const answer = await answerQuestion(file.data.submission, await material(file, files, thread, events), question, before, []);
     await store.answerQuestion(workspace, turn, answer);
     return { turn: { id: turn, question, ...answer } };
   } catch (error) {
     if (error instanceof UserError) return { error: error.message };
+    if (error instanceof ModelsUnavailable) logError("ask", error);
     if (error instanceof ModelsUnavailable) return { error: "Iris couldn't answer that reliably just now. Try again, or word it another way." };
-    console.error(error);
+    logError("ask", error);
     return { error: "Something went wrong. Please try again." };
   }
 }
@@ -156,7 +160,7 @@ export async function replyAsBroker(_: { error: string } | { sent: true } | null
     if (woken) inBackground(store, woken.workspace, woken.caseId, "reply");
   } catch (error) {
     if (error instanceof UserError) return { error: error.message };
-    console.error(error);
+    logError("broker reply", error);
     return { error: "Something went wrong and nothing was sent. Please try again." };
   }
   return { sent: true };
@@ -169,10 +173,10 @@ export async function sendOwn(_: { error: string } | null, form: FormData): Prom
   const files = checkFiles(form);
   if (!Array.isArray(files)) return files;
   if (!files.length) return { error: "Attach at least one PDF or .xlsx file." };
-  const { store, workspace } = await session();
+  const { store, workspace, who } = await session();
   let id: string;
   try {
-    id = await store.openLive(workspace, {
+    id = await store.openLive(who, {
       mail: { from: "You, Demo broker", address: "you@broker.example", subject: `New submission: ${insured}`, body: text("message", 4000) || `Please find attached a submission for ${insured}.`, attachments: files.map((f) => f.name) },
       files: await bytesOf(files),
     });

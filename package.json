@@ -2,6 +2,7 @@
   "name": "iris",
   "version": "0.1.0",
   "private": true,
+  "engines": { "node": ">=22" },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -9,6 +10,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "check": "pnpm typecheck && pnpm lint && pnpm test",
     "samples": "node scripts/make-samples.ts",
     "evaluate": "tsx --env-file=.env.local scripts/evaluate.mts",
     "record": "tsx --conditions=react-server --env-file=.env.local scripts/record.mts",

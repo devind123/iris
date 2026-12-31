@@ -19,13 +19,4 @@ export const time = (at: Date) =>
 export const stamp = (at: Date, now = new Date()) =>
   new Intl.DateTimeFormat("en-US", isoDay(at) === isoDay(now) ? { hour: "numeric", minute: "2-digit", timeZone: ZONE } : { month: "short", day: "numeric", timeZone: ZONE }).format(at);
 
-export function elapsed(from: Date, now = new Date()) {
-  const minutes = Math.max(0, Math.round((now.getTime() - from.getTime()) / 60_000));
-  if (minutes < 60) return `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h ${minutes % 60} min`;
-  const days = Math.floor(hours / 24);
-  return `${days} ${days === 1 ? "day" : "days"}`;
-}
-
 export const ACTION_LABEL = { quote: "Quote", decline: "Decline", refer: "Refer" } as const;

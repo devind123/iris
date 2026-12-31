@@ -11,7 +11,7 @@ const swap = process.env.IRIS_SWAP_MODELS === "1";
 export const PRIMARY: ModelId = MODELS[swap ? 1 : 0];
 export const SECOND: ModelId = MODELS[swap ? 0 : 1];
 
-export type Call = { purpose: string; model: string; ms: number; tokens: number; ok: boolean };
+type Call = { purpose: string; model: string; ms: number; tokens: number; ok: boolean };
 /** Collects every model call made for a case, for the record and for limits. */
 export type Trace = Call[];
 

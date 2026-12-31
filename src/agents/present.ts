@@ -13,7 +13,7 @@ import type { Reading, Source } from "./reader";
 const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
 const known = <V,>(v: Maybe<V>): V | null => (isUnknown(v) ? null : (v as V));
 
-export function toDoc(d: ReadDoc): Doc {
+function toDoc(d: ReadDoc): Doc {
   if (d.kind === "unreadable") return { id: d.id, name: d.name, kind: "unreadable", reason: d.reason };
   if (d.kind !== "sheet") return { id: d.id, name: d.name, kind: "pages", pages: d.pages, scan: d.kind === "scan" };
   return { id: d.id, name: d.name, kind: "sheet", columns: d.columns, rows: [...d.cells].map(([n, row]) => ({ key: String(n), cells: d.columns.map((c) => row[c] ?? "") })) };
@@ -69,7 +69,7 @@ export function allFacts(s: Submission, business: string | null, sources: Record
   return facts;
 }
 
-export function entryFor(d: CaseData): EntryField[] {
+function entryFor(d: CaseData): EntryField[] {
   const s = d.submission!;
   const field = (label: string, id: string, value: Maybe<unknown>, show: (v: never) => string = String): EntryField => ({
     label, value: isUnknown(value) ? null : show(value as never), source: d.sources[id] ?? null,

@@ -13,7 +13,7 @@ const PARSE: Record<string, (raw: string) => unknown> = {
 /** Puts a value a person has settled into the submission. Returns null if it doesn't make sense. */
 export function settleFact(s: Submission, gap: string, raw: string): Submission | null {
   const key = gap.split(".").at(-1)!;
-  const value = PARSE[key]?.(raw) ?? null;
+  const value = Object.hasOwn(PARSE, key) ? PARSE[key](raw) : null;
   if (value === null) return null;
   if (typeof value === "number" && (key === "built" || key === "roofYear") && value > Number(s.received.slice(0, 4))) return null;
   return put(s, gap, value);
@@ -28,12 +28,12 @@ export function narrowYear(s: Submission, gap: string, range: { min: number | nu
 function put(s: Submission, gap: string, value: unknown): Submission | null {
   const parts = gap.split(".");
   const key = parts.at(-1)!;
-  if (parts.length === 1) return key in s ? { ...s, [key]: value } : null;
+  if (parts.length === 1) return Object.hasOwn(s, key) ? { ...s, [key]: value } : null;
   const [group, id] = parts;
-  if (group === "buildings" && s.buildings.some((b) => b.id === id && key in b)) {
+  if (group === "buildings" && s.buildings.some((b) => b.id === id && Object.hasOwn(b, key))) {
     return { ...s, buildings: s.buildings.map((b): Building => (b.id === id ? { ...b, [key]: value } : b)) };
   }
-  if (group === "claims" && !isUnknown(s.claims) && s.claims.some((c) => c.id === id)) {
+  if (group === "claims" && !isUnknown(s.claims) && s.claims.some((c) => c.id === id && Object.hasOwn(c, key))) {
     return { ...s, claims: s.claims.map((c): Claim => (c.id === id ? { ...c, [key]: value } : c)) };
   }
   return null;

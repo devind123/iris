@@ -91,13 +91,13 @@ describe("store", () => {
   });
   it("lets an assistant confirm a lookup, once, with a value that makes sense", async () => {
     const gap = (await store.getCase(ws, BENNING))!.data.tasks[0].gap;
-    await expect(store.answerTask(ws, BENNING, "underwriter", gap, "1988")).rejects.toThrow("assistant answers");
-    for (const bad of ["soon", "2099"]) await expect(store.answerTask(ws, BENNING, "assistant", gap, bad)).rejects.toThrow("doesn't fit");
-    await store.answerTask(ws, BENNING, "assistant", gap, "1988");
+    await expect(store.answerTask({ workspace: ws }, BENNING, "underwriter", gap, "1988")).rejects.toThrow("assistant answers");
+    for (const bad of ["soon", "2099"]) await expect(store.answerTask({ workspace: ws }, BENNING, "assistant", gap, bad)).rejects.toThrow("doesn't fit");
+    await store.answerTask({ workspace: ws }, BENNING, "assistant", gap, "1988");
     const file = (await store.getCase(ws, BENNING))!;
     expect(file).toMatchObject({ status: "working", data: { tasks: [] } });
     expect(file.data.submission!.buildings[0].built).toBe(1988);
-    await expect(store.answerTask(ws, BENNING, "assistant", gap, "1990")).rejects.toThrow("still working");
+    await expect(store.answerTask({ workspace: ws }, BENNING, "assistant", gap, "1990")).rejects.toThrow("still working");
   });
   describe("the broker's link", () => {
     const send = async () => {
@@ -133,7 +133,7 @@ describe("store", () => {
     });
   });
   it("lets only one run work on a case", async () => {
-    const id = await store.openLive(ws, { sampleId: DELMAR });
+    const id = await store.openLive({ workspace: ws }, { sampleId: DELMAR });
     const claims = await Promise.all([store.claim(ws, id), store.claim(ws, id)]);
     expect(claims.filter(Boolean)).toHaveLength(1);
     expect(await store.isRunning(ws, id)).toBe(true);
@@ -142,16 +142,16 @@ describe("store", () => {
     expect(await store.claim(ws, id)).not.toBeNull();
   });
   it("limits live runs for each visitor", async () => {
-    expect(await store.liveRunsLeft(ws)).toBe(LIVE_LIMITS.perVisitor);
-    await store.openLive(ws, { sampleId: DELMAR });
-    expect(await store.liveRunsLeft(ws)).toBe(LIVE_LIMITS.perVisitor - 1);
-    for (let i = 1; i < LIVE_LIMITS.perVisitor; i++) await store.openLive(ws, { sampleId: DELMAR });
-    expect(await store.liveRunsLeft(ws)).toBe(0);
-    await expect(store.openLive(ws, { sampleId: DELMAR })).rejects.toThrow("today's");
+    expect(await store.liveRunsLeft({ workspace: ws })).toBe(LIVE_LIMITS.perVisitor);
+    await store.openLive({ workspace: ws }, { sampleId: DELMAR });
+    expect(await store.liveRunsLeft({ workspace: ws })).toBe(LIVE_LIMITS.perVisitor - 1);
+    for (let i = 1; i < LIVE_LIMITS.perVisitor; i++) await store.openLive({ workspace: ws }, { sampleId: DELMAR });
+    expect(await store.liveRunsLeft({ workspace: ws })).toBe(0);
+    await expect(store.openLive({ workspace: ws }, { sampleId: DELMAR })).rejects.toThrow("today's");
   });
   it("gives files only to the workspace that owns them, and only the attached ones", async () => {
     const bytes = new Uint8Array([1, 2, 3]);
-    const id = await store.openLive(ws, { mail: { ...sampleMail(DELMAR), attachments: ["a.pdf"] }, files: [{ name: "a.pdf", bytes }] });
+    const id = await store.openLive({ workspace: ws }, { mail: { ...sampleMail(DELMAR), attachments: ["a.pdf"] }, files: [{ name: "a.pdf", bytes }] });
     const file = (await store.getCase(ws, id))!;
     expect([...(await store.getFile(ws, file, "a.pdf"))!]).toEqual([1, 2, 3]);
     expect(await store.getCase(crypto.randomUUID(), id)).toBeNull();

@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
+import { logError } from "./log";
 
 /** The small part of Postgres this app uses. PGlite runs it locally, a hosted Postgres in production. */
 export type Sql = { query<T>(text: string, params?: unknown[]): Promise<{ rows: T[] }> };
@@ -97,9 +98,18 @@ alter table events add column if not exists data jsonb;
 create index if not exists events_case on events (workspace_id, case_id, id);
 create index if not exists messages_case on messages (workspace_id, case_id, id);
 
--- The case record can only grow. The database itself refuses changes.
+-- Limits count steps and starts apart, and by network as well as by visitor. The network
+-- is a keyed hash, so an address can't be read back, and it is cleared after two days.
+alter table live_runs add column if not exists kind text not null default 'start';
+alter table live_runs add column if not exists network text;
+alter table questions add column if not exists network text;
+create index if not exists workspaces_age on workspaces (created_at);
+
+-- The case record can only grow. The database itself refuses changes. The one exception
+-- is clearing out a whole workspace that has expired.
 create or replace function refuse_change() returns trigger language plpgsql as $$
 begin
+  if tg_op = 'DELETE' and current_setting('iris.clearing', true) = 'on' then return old; end if;
   raise exception 'The case record is append-only';
 end $$;
 create or replace trigger events_append_only before update or delete on events
@@ -126,6 +136,8 @@ async function open(): Promise<Db> {
   const { Pool } = await import("pg");
   // Always check the server's certificate, whatever the address asks for.
   const pool = new Pool({ connectionString: url.replace(/sslmode=(prefer|require|verify-ca)\b/, "sslmode=verify-full"), max: 5 });
+  // Hosted databases drop idle connections. Without this, that would stop the server.
+  pool.on("error", (error) => logError("database", error));
   // Changing tables locks them, which can collide with work in progress. So the
   // schema is applied once per version, not every time a server starts.
   const version = createHash("sha256").update(SCHEMA).digest("hex");

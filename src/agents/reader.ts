@@ -14,7 +14,7 @@ const toRewired = (raw: string) => toYes(raw) ?? (toYear(raw) !== null ? true : 
 
 export type Source = { doc: string; line: number; column?: string; box?: Box };
 /** `why` says which source Iris trusts, and the reason, when two disagree. */
-export type Discrepancy = { about: string; text: string; why?: string; gap?: string; sources: Source[] };
+type Discrepancy = { about: string; text: string; why?: string; gap?: string; sources: Source[] };
 export type Reading = {
   submission: Submission;
   business: string | null;

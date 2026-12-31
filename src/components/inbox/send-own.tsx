@@ -52,7 +52,7 @@ export function SendOwn() {
               ))}
             </ul>
           ) : null}
-          <p className="mt-3 flex gap-2 text-[13px] leading-5 text-soft"><ShieldAlert className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" /><span><strong className="font-medium text-ink">Don&apos;t upload real client data.</strong> Google&apos;s free AI reads these files and may keep them.</span></p>
+          <p className="mt-3 flex gap-2 text-[13px] leading-5 text-soft"><ShieldAlert className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" /><span><strong className="font-medium text-ink">Don&apos;t upload real client data.</strong> Google&apos;s free AI reads these files and may keep them. Iris deletes them after 30 days.</span></p>
         </div>
         <div>
           <label htmlFor="message" className="mb-1.5 block text-sm font-medium">Note <span className="font-normal text-soft">optional</span></label>

@@ -1,5 +1,6 @@
 import { createCanvas } from "@napi-rs/canvas";
 import ExcelJS from "exceljs";
+import { unpacksWithin } from "./unzip";
 
 /* Turns attachments into numbered lines, so the reader can say exactly where a
    value came from and code can check that it really is there. */
@@ -22,18 +23,25 @@ export const mailDoc = (email: { subject: string; body: string }) => ({
 });
 
 const MAX_PAGES = 30;
+/* Uploads come from anyone, and a small file can ask for a lot of memory. */
+const MAX_SIDE = 2500; // pixels on the longest side of a drawn page
+const MAX_IMAGE = 40_000_000; // pixels in a picture inside a PDF
+const MAX_UNPACKED = 30 * 1024 * 1024;
+/** Characters of text, for one document and for a whole file. Beyond this the models get slow and unreliable. */
+const MAX_TEXT = { document: 100_000, all: 200_000 };
 const slug = (name: string, i: number) => name.toLowerCase().replace(/\.[a-z]+$/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || `doc-${i + 1}`;
 
 const loadPdf = async (bytes: Uint8Array) => {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  return getDocument({ data: new Uint8Array(bytes), verbosity: 0 }).promise;
+  return getDocument({ data: new Uint8Array(bytes), verbosity: 0, maxImageSize: MAX_IMAGE }).promise;
 };
 
 /** One page as a picture, for scans and for showing the source on screen. */
 export async function renderPage(bytes: Uint8Array, page: number, scale = 2): Promise<Uint8Array> {
   const pdf = await loadPdf(bytes);
   const p = await pdf.getPage(page);
-  const viewport = p.getViewport({ scale });
+  const full = p.getViewport({ scale: 1 });
+  const viewport = p.getViewport({ scale: Math.min(scale, MAX_SIDE / Math.max(full.width, full.height)) });
   const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
   await p.render({ canvas: canvas as never, viewport }).promise;
   return canvas.toBuffer("image/png");
@@ -90,6 +98,7 @@ const show = (value: ExcelJS.CellValue): string => {
 };
 
 async function readSheet(bytes: Uint8Array) {
+  if (!unpacksWithin(bytes, MAX_UNPACKED)) return { kind: "unreadable" as const, reason: "The spreadsheet is damaged or too large to open." };
   const book = new ExcelJS.Workbook();
   await book.xlsx.load(bytes as unknown as ArrayBuffer);
   // The schedule is the sheet with the most filled rows.
@@ -115,7 +124,7 @@ async function readSheet(bytes: Uint8Array) {
 
 export async function readDocuments(files: Attachment[]): Promise<ReadDoc[]> {
   const used = new Set<string>(["email"]); // the email has its own place among the documents
-  return Promise.all(files.map(async (file, i): Promise<ReadDoc> => {
+  const docs = await Promise.all(files.map(async (file, i): Promise<ReadDoc> => {
     let id = slug(file.name, i);
     if (used.has(id)) id = `${id}-${i + 1}`;
     used.add(id);
@@ -128,4 +137,13 @@ export async function readDocuments(files: Attachment[]): Promise<ReadDoc[]> {
       return { ...base, kind: "unreadable", reason: "The file is damaged or password-protected." };
     }
   }));
+  // Never read part of a document: what was cut could be the claim that matters.
+  let total = 0;
+  return docs.map((doc): ReadDoc => {
+    if (!("lines" in doc)) return doc;
+    const size = doc.lines.reduce((n, l) => n + l.text.length, 0);
+    if (size > MAX_TEXT.document || total + size > MAX_TEXT.all) return { id: doc.id, name: doc.name, kind: "unreadable", reason: "It has too much text for Iris to read reliably." };
+    total += size;
+    return doc;
+  });
 }

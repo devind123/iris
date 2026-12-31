@@ -21,7 +21,7 @@ export type Rules = {
   neededLater: string[];
 };
 
-export const RULES_V1: Rules = {
+const RULES_V1: Rules = {
   version: "1",
   excludedIndustries: ["explosives", "bulk chemicals", "sawmills", "nightclubs"],
   excludedStates: ["FL", "LA"],

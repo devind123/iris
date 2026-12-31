@@ -11,13 +11,32 @@ import { ARRIVED, emptyCase, recordedRuns, sampleFile, sampleMail, type Mail } f
 /** A problem the person can do something about. Its message is shown on screen. */
 export class UserError extends Error {}
 
-export const LIVE_LIMITS = { perVisitor: 8, perDay: 60 };
-export const ASK_LIMITS = { perVisitor: 25, perDay: 200 };
+/* The free AI allowance is shared, so each kind of use has a daily limit: for a visitor, for a
+   network, because a visitor is only a cookie, and for everyone. An office can share a network,
+   so that limit is generous. */
+export const LIVE_LIMITS = { perVisitor: 8, perNetwork: 30, perDay: 60 };
+export const ASK_LIMITS = { perVisitor: 25, perNetwork: 100, perDay: 200 };
+/** Times the agent picks a file up again, after a person's answer or a broker's reply. */
+export const STEP_LIMITS = { perVisitor: 40, perNetwork: 120, perDay: 240 };
+/** Workspaces, and everything in them, are deleted after this many days. */
+export const KEEP_DAYS = 30;
 /** Samples that arrived longer ago than this, in working minutes, have already been opened. */
 const READ_AFTER = 60;
-const liveRunsUsed = async (sql: Sql, ws: string) =>
-  (await sql.query<{ mine: number; all: number }>(
-    `select count(*) filter (where workspace_id = $1)::int as mine, count(*)::int as all from live_runs where at > now() - interval '24 hours'`, [ws])).rows[0];
+type Who = { workspace: string; /** A hash of the visitor's address, when there is one. */ network?: string | null };
+type Used = { mine: number; near: number; all: number };
+const COUNT = `count(*) filter (where workspace_id = $1)::int as mine, count(*) filter (where network = $2)::int as near, count(*)::int as all`;
+const runsUsed = async (sql: Sql, { workspace, network }: Who, kind: "start" | "step") =>
+  (await sql.query<Used>(`select ${COUNT} from live_runs where kind = $3 and at > now() - interval '24 hours'`, [workspace, network ?? null, kind])).rows[0];
+
+/** Takes a place in today's allowance for one agent run. One at a time, so two requests can't both take the last place. */
+async function takeRun(sql: Sql, who: Who, kind: "start" | "step") {
+  await sql.query(`select pg_advisory_xact_lock(4748)`);
+  const used = await runsUsed(sql, who, kind);
+  const limits = kind === "start" ? LIVE_LIMITS : STEP_LIMITS;
+  if (used.mine >= limits.perVisitor) throw new UserError(kind === "start" ? `You have used today's ${limits.perVisitor} live runs. The other files still work.` : "This workspace has used today's AI allowance. It returns tomorrow.");
+  if (used.near >= limits.perNetwork || used.all >= limits.perDay) throw new UserError("Today's free AI allowance is used up. The other files still work, and live runs return tomorrow.");
+  await sql.query(`insert into live_runs (workspace_id, network, kind) values ($1,$2,$3)`, [who.workspace, who.network ?? null, kind]);
+}
 const LINK_DAYS = 14;
 const INBOX = "submissions@tarnfield.example";
 const CASE = `id, status, route, data, decision, received_at as "receivedAt"`;
@@ -47,28 +66,42 @@ export function createStore(db: Db) {
   };
 
   return {
-    /** Gives a new visitor their own copy of the samples. Safe to call at the same time twice. */
-    async ensureWorkspace(workspace: string) {
-      await db.transaction(async (sql) => {
+    /** Gives a new visitor their own copy of the samples, and says whether it did. Safe to call at the same time twice. */
+    async ensureWorkspace(workspace: string): Promise<boolean> {
+      return db.transaction(async (sql) => {
         const made = await sql.query(`insert into workspaces (id) values ($1) on conflict do nothing returning id`, [workspace]);
-        if (!made.rows.length) return;
+        if (!made.rows.length) return false;
         for (const r of recordedRuns()) {
           const received = workingHoursBefore(new Date(), (ARRIVED[r.id] ?? 60) / 60);
           await addCase(sql, workspace, { ...r, mail: sampleMail(r.id), received });
           if ((ARRIVED[r.id] ?? 60) > READ_AFTER) await sql.query(`update messages set read_at = now() where workspace_id = $1 and case_id = $2`, [workspace, r.id]);
           for (const e of r.events) await record(sql, workspace, r.id, e.actor, e.title, e.detail, new Date(received.getTime() + e.afterMs), e.data);
         }
+        return true;
+      });
+    },
+
+    /** Deletes workspaces that have expired, a few at a time, with every file, email and record in them. */
+    async clearExpired(): Promise<number> {
+      return db.transaction(async (sql) => {
+        if (!(await sql.query<{ mine: boolean }>(`select pg_try_advisory_xact_lock(4750) as mine`)).rows[0].mine) return 0;
+        const old = (await sql.query<{ id: string }>(`select id from workspaces where created_at < now() - make_interval(days => $1) order by created_at limit 25`, [KEEP_DAYS])).rows.map((w) => w.id);
+        if (old.length) {
+          await sql.query(`select set_config('iris.clearing', 'on', true)`);
+          for (const table of ["broker_links", "questions", "files", "messages", "events", "cases"]) await sql.query(`delete from ${table} where workspace_id = any($1::uuid[])`, [old]);
+          await sql.query(`delete from workspaces where id = any($1::uuid[])`, [old]);
+        }
+        await sql.query(`delete from live_runs where at < now() - interval '2 days'`);
+        await sql.query(`update questions set network = null where network is not null and at < now() - interval '2 days'`);
+        return old.length;
       });
     },
 
     /** Opens a new case for the agents. Limits keep the free AI allowance for everyone. */
-    async openLive(ws: string, input: { sampleId: string } | { mail: Mail; files: { name: string; bytes: Uint8Array }[] }): Promise<string> {
+    async openLive(who: Who, input: { sampleId: string } | { mail: Mail; files: { name: string; bytes: Uint8Array }[] }): Promise<string> {
       return db.transaction(async (sql) => {
-        // One at a time, so two requests can't both take the last place.
-        await sql.query(`select pg_advisory_xact_lock(4748)`);
-        const used = await liveRunsUsed(sql, ws);
-        if (used.mine >= LIVE_LIMITS.perVisitor) throw new UserError(`You have used today's ${LIVE_LIMITS.perVisitor} live runs. The other files still work.`);
-        if (used.all >= LIVE_LIMITS.perDay) throw new UserError("Today's free AI allowance is used up. The other files still work, and live runs return tomorrow.");
+        const ws = who.workspace;
+        await takeRun(sql, who, "start");
         const sampleId = "sampleId" in input ? input.sampleId : null;
         if (sampleId && !recordedRuns().some((r) => r.id === sampleId)) throw new UserError("That sample doesn't exist.");
         const mail = "mail" in input ? input.mail : sampleMail(sampleId!);
@@ -76,15 +109,25 @@ export function createStore(db: Db) {
         const data = emptyCase(mail, sampleId);
         await addCase(sql, ws, { id, status: "working", route: routeFor(0), data, mail, received: new Date() });
         if ("files" in input) for (const f of input.files) await sql.query(`insert into files (workspace_id, case_id, name, bytes) values ($1,$2,$3,$4)`, [ws, id, f.name, f.bytes]);
-        await sql.query(`insert into live_runs (workspace_id) values ($1)`, [ws]);
         return id;
       });
     },
 
     /** How many live runs this visitor can still start, counting the allowance everyone shares. */
-    async liveRunsLeft(ws: string) {
-      const used = await liveRunsUsed(db, ws);
-      return Math.max(0, Math.min(LIVE_LIMITS.perVisitor - used.mine, LIVE_LIMITS.perDay - used.all));
+    async liveRunsLeft(who: Who) {
+      const used = await runsUsed(db, who, "start");
+      return Math.max(0, Math.min(LIVE_LIMITS.perVisitor - used.mine, LIVE_LIMITS.perNetwork - used.near, LIVE_LIMITS.perDay - used.all));
+    },
+
+    /** Puts a file back to the agent after a run failed or died. It counts as a live run. */
+    async restart(who: Who, id: string) {
+      await db.transaction(async (sql) => {
+        const file = (await sql.query<{ status: CaseStatus; held: boolean }>(`select status, coalesce(locked_until > now(), false) as held from cases where workspace_id = $1 and id = $2 for update`, [who.workspace, id])).rows[0];
+        if (!file) throw new UserError("This case no longer exists.");
+        if (file.status !== "failed" && (file.status !== "working" || file.held)) throw new UserError("Iris doesn't need to read this file again.");
+        await takeRun(sql, who, "start");
+        await sql.query(`update cases set status = 'working', locked_until = null where workspace_id = $1 and id = $2`, [who.workspace, id]);
+      });
     },
 
     /** Takes the case for one agent run. Returns null if another run has it. */
@@ -131,14 +174,13 @@ export function createStore(db: Db) {
       (await db.query<{ n: number }>(`select count(*)::int as n from messages where workspace_id = $1 and direction = 'in' and read_at is null`, [ws])).rows[0].n,
 
     /** Takes a place in today's allowance for one question. */
-    async startQuestion(ws: string, caseId: string, question: string): Promise<string> {
+    async startQuestion({ workspace, network }: Who, caseId: string, question: string): Promise<string> {
       return db.transaction(async (sql) => {
         await sql.query(`select pg_advisory_xact_lock(4749)`);
-        const used = (await sql.query<{ mine: number; all: number }>(
-          `select count(*) filter (where workspace_id = $1)::int as mine, count(*)::int as all from questions where at > now() - interval '24 hours'`, [ws])).rows[0];
+        const used = (await sql.query<Used>(`select ${COUNT} from questions where at > now() - interval '24 hours'`, [workspace, network ?? null])).rows[0];
         if (used.mine >= ASK_LIMITS.perVisitor) throw new UserError(`You have asked today's ${ASK_LIMITS.perVisitor} questions. More are free tomorrow.`);
-        if (used.all >= ASK_LIMITS.perDay) throw new UserError("Iris has reached today's question limit. More are free tomorrow.");
-        return (await sql.query<{ id: string }>(`insert into questions (workspace_id, case_id, question) values ($1,$2,$3) returning id::text`, [ws, caseId, question])).rows[0].id;
+        if (used.near >= ASK_LIMITS.perNetwork || used.all >= ASK_LIMITS.perDay) throw new UserError("Iris has reached today's question limit. More are free tomorrow.");
+        return (await sql.query<{ id: string }>(`insert into questions (workspace_id, case_id, question, network) values ($1,$2,$3,$4) returning id::text`, [workspace, caseId, question, network ?? null])).rows[0].id;
       });
     },
     answerQuestion: (ws: string, id: string, { answer, sources, view, tests }: Omit<Turn, "id" | "question">) =>
@@ -213,6 +255,7 @@ export function createStore(db: Db) {
         const { workspace, caseId } = link;
         const file = (await sql.query<Case>(`select ${CASE} from cases where workspace_id = $1 and id = $2 for update`, [workspace, caseId])).rows[0];
         if (file.status === "working") throw new UserError("Tarnfield is updating this file right now. Please send again in a moment.");
+        if (file.status !== "decided") await takeRun(sql, { workspace }, "step");
         const taken = new Set((await sql.query<Message>(`select ${MESSAGE} from messages where workspace_id = $1 and case_id = $2`, [workspace, caseId])).rows.flatMap((m) => m.attachments));
         const named = files.map((f) => { let name = f.name; for (let n = 2; taken.has(name); n++) name = f.name.replace(/(\.[a-z]+)$/i, ` (${n})$1`); taken.add(name); return { ...f, name }; });
         for (const f of named) await sql.query(`insert into files (workspace_id, case_id, name, bytes) values ($1,$2,$3,$4)`, [workspace, caseId, f.name, f.bytes]);
@@ -234,14 +277,16 @@ export function createStore(db: Db) {
     },
 
     /** An assistant answers a check or confirms a lookup. A null value means "ask the broker instead". */
-    async answerTask(workspace: string, id: string, role: Role, gap: string, value: string | null) {
+    async answerTask(who: Who, id: string, role: Role, gap: string, value: string | null) {
       if (role !== "assistant") throw new UserError("An underwriting assistant answers this.");
+      const { workspace } = who;
       await db.transaction(async (sql) => {
         const file = await forChange(sql, workspace, id);
         const d = file.data;
         const task = d.tasks.find((t) => t.gap === gap);
         const about = d.assessment?.gaps.find((g) => g.id === gap);
         if (!task || !about || !d.submission) throw new UserError("Someone has already settled this.");
+        await takeRun(sql, who, "step");
         const name = `${about.field}${about.subject ? ` of the ${about.subject.split(",")[0].toLowerCase()}` : ""}`;
         const rest = d.tasks.filter((t) => t.gap !== gap);
         let next: CaseData;

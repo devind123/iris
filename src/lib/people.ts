@@ -10,4 +10,4 @@ export const PEOPLE: Record<Role, { name: string; initials: string; title: strin
 };
 
 export const ROLES = Object.keys(PEOPLE) as Role[];
-export const isRole = (value: unknown): value is Role => typeof value === "string" && value in PEOPLE;
+export const isRole = (value: unknown): value is Role => typeof value === "string" && Object.hasOwn(PEOPLE, value);

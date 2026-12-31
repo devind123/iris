@@ -64,7 +64,7 @@ export function rowFor(file: Case, role: Role): Row {
 export const hoursOpen = (file: Case, now = new Date()) => workingHours(file.receivedAt, file.decision ? new Date(file.decision.at) : now);
 
 /** Files that reached a decision maker while a detail was still missing, because the gap test showed it can't matter. */
-export const waitAvoided = ({ status, data }: Case) =>
+const waitAvoided = ({ status, data }: Case) =>
   (status === "ready" || status === "decided") && !data.asked.some((id) => data.settled[id]) && (data.assessment?.gaps ?? []).some((g) => g.why === "missing" && g.result === "non_blocking");
 
 /** The headline numbers on the dashboard. */
