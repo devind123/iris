@@ -67,6 +67,7 @@ The gap test itself agrees with a separate brute-force version of the rules on 1
 
 - The free AI service has daily limits and busy periods. Live runs take from 10 seconds to about two minutes and are limited per visitor and per day. Questions to Iris have their own limit.
 - The free service may keep what it is sent, so nobody should upload real client data. A real rollout would use a paid, private service.
+- Vercel Analytics counts visits and page views. Broker reply pages are left out, because their address holds a private token.
 - The role switcher is for the demo and is not a security control. Each visitor's workspace is private to a cookie.
 - Uploads, and everything else in a workspace, are deleted after 30 days, when the next new visitor arrives.
 - It reads PDF and .xlsx files only. It doesn't rely on a scanned claims history, so it asks the broker for a clear copy. When a spreadsheet lists the locations, extra ones named only in a PDF are not added.
