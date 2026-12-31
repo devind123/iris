@@ -101,7 +101,7 @@ export function Working({ id, events, attachments, done, failed, stalled, onPlay
         </ul>
       ) : null}
 
-      <ol className="mt-6 border-t pt-6" aria-live="polite">
+      <ol className="mt-8" aria-live="polite">
         {steps.map((e, i) => {
           const last = i === steps.length - 1 && (complete || stopped);
           return (

@@ -10,9 +10,9 @@ import type { CaseFile, ThreadItem } from "./case-view";
 
 export function Emails({ file, role, thread }: { file: CaseFile; role: Role; thread: ThreadItem[] }) {
   return (
-    <div className="stagger space-y-7 pb-16">
+    <div className="stagger space-y-12 pb-16">
       {thread.map((m) => (
-        <article key={m.id} className="border-t pt-6 first:border-t-0 first:pt-0">
+        <article key={m.id}>
           <header className="flex flex-wrap justify-between gap-x-4 text-sm text-soft"><span>{m.sender} to {m.recipient}</span><span className="figure">{m.at}</span></header>
           <h2 className="mt-1 text-[17px] font-semibold tracking-[-0.015em]">{m.subject}</h2>
           <p className="mt-3 leading-relaxed whitespace-pre-line">{m.body}</p>
@@ -39,7 +39,7 @@ function DraftCard({ id, draft, blocking, to, role }: { id: string; draft: Draft
   });
 
   return (
-    <form className="border-t pt-6 first:border-t-0 first:pt-0" onSubmit={(e) => { e.preventDefault(); send(); }}>
+    <form className="rounded-xl bg-paper p-5" onSubmit={(e) => { e.preventDefault(); send(); }}>
       <p className="flex items-center gap-2 text-sm text-person-ink"><span className="size-2 rounded-full bg-person" aria-hidden="true" />Draft, not sent. {blocking ? "The file waits for this answer." : "The file is not waiting for this answer."}</p>
       <p className="mt-3 text-sm text-soft">To {to}</p>
       <label htmlFor={field} className="mt-0.5 block text-[17px] font-semibold tracking-[-0.015em]">{draft.subject}</label>

@@ -35,7 +35,7 @@ export function Brief({ file, role, next, selected, onSource, onEmails, brokerLi
   const shown = gaps.filter((g) => g.result !== "not_needed");
   const deciding = status === "ready" || status === "decided";
   return (
-    <div className="stagger space-y-9 pb-16">
+    <div className="stagger space-y-12 pb-16">
       <section>
         <div className="flex gap-4">
           {verdict ? <Tile key={`${status}${verdict}`} {...OUTCOME_TILE[verdict]} className="pop" /> : <Tile icon={HOLD_ICON} hue={status === "waiting_broker" ? "neutral" : "yellow"} />}
@@ -59,7 +59,7 @@ export function Brief({ file, role, next, selected, onSource, onEmails, brokerLi
 
       {data.insight || data.notices.length ? (
         <Section title="Worth knowing">
-          <ul className="-my-3.5 divide-y">
+          <ul className="space-y-5">
             {data.insight ? <Note icon={Repeat2} text={data.insight.text} why={null} sources={data.insight.sources} {...{ data, selected, onSource }} /> : null}
             {data.notices.map((n) => <Note key={n.text} icon={Info} text={n.text} why={n.gap && data.settled[n.gap] ? `Settled since. ${data.settled[n.gap]}.` : n.why} sources={n.sources} {...{ data, selected, onSource }} />)}
           </ul>
@@ -68,7 +68,7 @@ export function Brief({ file, role, next, selected, onSource, onEmails, brokerLi
 
       {shown.length ? (
         <Section title="Open gaps">
-          <div className="space-y-8">{shown.map((gap) => <GapSweep key={gap.id} gap={gap} />)}</div>
+          <div className="space-y-4">{shown.map((gap) => <GapSweep key={gap.id} gap={gap} />)}</div>
           {unneeded.length ? <p className="mt-5 text-sm text-soft">Unknown but not needed: {list(unneeded)}.</p> : null}
         </Section>
       ) : null}
@@ -78,7 +78,7 @@ export function Brief({ file, role, next, selected, onSource, onEmails, brokerLi
         : <Blocked file={file} role={role} onEmails={onEmails} brokerLink={brokerLink} />}
 
       <Section title="Key facts" aside="Select one to see its source">
-        <ul className="-mt-1 divide-y">
+        <ul className="-mx-3 -mt-1 grid gap-y-1 sm:grid-cols-2">
           {data.facts.map((fact) => {
             const { source } = fact;
             const on = Boolean(sameRef(source, selected));
@@ -87,11 +87,11 @@ export function Brief({ file, role, next, selected, onSource, onEmails, brokerLi
             return (
               <li key={fact.id}>
                 <button type="button" disabled={!source} aria-pressed={on} onClick={() => source && onSource(source)}
-                  className={cn("relative isolate -mx-3 grid w-[calc(100%+1.5rem)] items-center gap-x-6 gap-y-1 rounded-lg px-3 py-3 text-left transition-colors enabled:cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand sm:grid-cols-[140px_minmax(0,1fr)_auto]", !on && "enabled:hover:bg-paper")}>
+                  className={cn("relative isolate flex h-full w-full flex-col items-start rounded-lg px-3 py-2.5 text-left transition-colors enabled:cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand", !on && "enabled:hover:bg-paper")}>
                   {on ? <Slide id="fact-here" className="rounded-lg bg-brand-tint" /> : null}
                   <span className="text-sm text-soft">{fact.label}</span>
-                  <span><span className="font-medium tabular-nums">{fact.value}</span>{fact.note ? <span className="block text-sm text-soft">{fact.note}</span> : null}</span>
-                  {file ? <span className="flex items-center gap-1.5 text-[13px] text-soft"><Icon className={cn("size-3.5", file.kind === "sheet" ? "text-[#047857]" : "text-[#c2410c]")} strokeWidth={1.75} aria-hidden="true" />{file.name}</span> : null}
+                  <span className="mt-0.5"><span className="font-medium tabular-nums">{fact.value}</span>{fact.note ? <span className="block text-sm text-soft">{fact.note}</span> : null}</span>
+                  {file ? <span className="mt-1 flex items-center gap-1.5 text-[13px] text-soft"><Icon className={cn("size-3.5", file.kind === "sheet" ? "text-[#047857]" : "text-[#c2410c]")} strokeWidth={1.75} aria-hidden="true" />{file.name}</span> : null}
                 </button>
               </li>
             );
@@ -122,11 +122,12 @@ function Summary({ text }: { text: string }) {
 /** The limits behind the recommendation: the file's figure beside the guide's. */
 function Limits({ failed, passed }: { failed: Limit[]; passed: Limit[] }) {
   return (
-    <table className="mt-6 w-full border-t text-left text-[15px] tabular-nums">
+    <div className="mt-6 rounded-xl bg-paper px-5 py-3">
+    <table className="w-full text-left text-[15px] tabular-nums">
       <thead className="text-[13px] text-soft"><tr><th className="py-2 pr-3 font-normal">Limit checked</th><th className="py-2 pr-3 font-normal">This file</th><th className="py-2 font-normal">Limit</th></tr></thead>
       <tbody>
         {[...failed, ...passed].map((l) => (
-          <tr key={l.name} className="border-t align-top">
+          <tr key={l.name} className="align-top">
             <th scope="row" className="py-2.5 pr-3 font-normal"><span className="flex gap-2.5">
               {l.ok ? <Check className="mt-1 size-4 shrink-0 text-quote" strokeWidth={2.25} aria-hidden="true" /> : <X className="mt-1 size-4 shrink-0 text-decline" strokeWidth={2.25} aria-hidden="true" />}
               <span><span className="sr-only">{l.ok ? "Passed: " : "Failed: "}</span>{l.name}</span></span></th>
@@ -136,13 +137,14 @@ function Limits({ failed, passed }: { failed: Limit[]; passed: Limit[] }) {
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 
 /** One thing worth knowing, with a button for every document it rests on. */
 function Note({ icon, text, why, sources, data, selected, onSource }: { icon: LucideIcon; text: string; why: string | null; sources: SourceRef[]; data: CaseData; selected: SourceRef | null; onSource: (ref: SourceRef) => void }) {
   return (
-    <li className="flex gap-3 py-3.5">
+    <li className="flex gap-3">
       <Tile icon={icon} hue="indigo" className="size-7 rounded-md [&>svg]:size-4" />
       <div className="min-w-0 flex-1">
         <p>{text}{why ? <> <About about="which source Iris trusts">{why}</About></> : null}</p>

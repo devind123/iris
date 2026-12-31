@@ -49,18 +49,18 @@ export function DecisionPanel({ file, role, next: nextFile }: { file: CaseFile; 
 
   return (
     <Section title={decided ? "Decision" : mine ? "Your decision" : `${PEOPLE[file.route].name}'s decision`} aside={decided ? `${decided.by}, ${PEOPLE[decided.role].title.toLowerCase()}` : mine ? "Choose one" : PEOPLE[file.route].title}>
-      <div className="grid auto-cols-fr divide-y rounded-xl shadow-[0_0_0_1px_var(--input)] sm:grid-flow-col sm:divide-x sm:divide-y-0" role="group" aria-label="Decision">
+      <div className="grid auto-cols-fr gap-3 sm:grid-flow-col" role="group" aria-label="Decision">
         {options.map(({ action, icon: Icon, hint }) => {
           const on = chosen === action;
           return (
             <button
               key={action} type="button" disabled={!mine || pending} aria-pressed={on} onClick={() => { setPicked(on ? null : action); setError(null); }}
               className={cn(
-                "group relative isolate p-4 text-left transition-colors duration-150 first:rounded-t-xl last:rounded-b-xl focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand enabled:cursor-pointer sm:first:rounded-l-xl sm:first:rounded-tr-none sm:last:rounded-r-xl sm:last:rounded-bl-none",
-                !on && (mine ? "enabled:hover:bg-paper" : "opacity-60"),
+                "group relative isolate rounded-xl p-4 text-left shadow-[0_0_0_1px_var(--line),0_1px_2px_#22211f0f] transition-[background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand enabled:cursor-pointer",
+                !on && (mine ? "enabled:hover:shadow-[0_0_0_1px_var(--input),0_6px_16px_#22211f14]" : "opacity-60"),
               )}
             >
-              {on ? <Slide id="decision-here" className="rounded-[inherit] bg-brand-tint shadow-[0_0_0_1.5px_var(--brand)]" /> : null}
+              {on ? <Slide id="decision-here" className="rounded-xl bg-brand-tint shadow-[0_0_0_1.5px_var(--brand)]" /> : null}
               <span className="flex w-full items-center gap-2 text-[16px] leading-6 font-medium tracking-[-0.01em]">
                 <Tile icon={Icon} hue={OUTCOME_TILE[action].hue} className="mr-1 size-9" />
                 <span className="min-w-0"><span className="block">{ACTION_LABEL[action]}</span><span className="block text-sm font-normal tracking-normal text-soft">{hint}</span></span>

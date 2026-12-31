@@ -9,12 +9,12 @@ export function Record({ id, events }: { id: string; events: RecordItem[] }) {
         <h2 className="text-[17px] font-semibold tracking-[-0.015em]">Everything that happened</h2>
         <Link href={`/cases/${id}/print`} className={buttonVariants({ variant: "outline" })}>Printable record</Link>
       </div>
-      <p className="mt-1 mb-4 max-w-[60ch] text-sm text-soft">Entries can never be changed or removed.</p>
-      <ol className="stagger border-t">
+      <p className="mt-1 mb-6 max-w-[60ch] text-sm text-soft">Entries can never be changed or removed.</p>
+      <ol className="stagger space-y-6">
         {events.map((e) => (
-          <li key={e.id} className="grid gap-x-6 gap-y-0.5 border-b py-3 sm:grid-cols-[170px_minmax(0,1fr)]">
+          <li key={e.id} className="grid gap-x-6 gap-y-0.5 sm:grid-cols-[170px_minmax(0,1fr)]">
             <time className="figure pt-0.5 text-soft">{e.at}</time>
-            <div><p>{e.title}</p>{e.detail ? <p>{e.detail}</p> : null}<p className="text-sm text-soft">{e.actor}</p></div>
+            <div><p className="font-medium">{e.title}</p>{e.detail ? <p className="mt-0.5">{e.detail}</p> : null}<p className="text-sm text-soft">{e.actor}</p></div>
           </li>
         ))}
       </ol>

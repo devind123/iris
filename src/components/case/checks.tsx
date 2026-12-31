@@ -11,8 +11,8 @@ export function Checks({ checks, version }: { checks: Check[]; version: string }
   const first = [...of("fired"), ...of("open")];
   return (
     <Section title="Rules" about={`Appetite guide version ${version}, written by us for this demo. Tarnfield's own guide would replace it.`}>
-      <div className="-mt-1 divide-y">
-        {first.length ? <ul className="divide-y">{first.map((c) => <Rule key={c.rule} check={c} />)}</ul> : null}
+      <div className="-mt-1.5">
+        {first.length ? <ul>{first.map((c) => <Rule key={c.rule} check={c} />)}</ul> : null}
         <Fold title="passed" checks={of("clear")} />
         <Fold title={of("na").length === 1 ? "doesn't apply" : "don't apply"} checks={of("na")} />
       </div>
@@ -24,12 +24,12 @@ function Fold({ title, checks }: { title: string; checks: Check[] }) {
   if (!checks.length) return null;
   return (
     <details className="group">
-      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg py-3 transition-colors hover:text-brand focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg py-2 transition-colors hover:text-brand focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
         <Mark status={checks[0].status} />
         <span className="flex-1">{checks.length} {title}</span>
         <ChevronDown className="size-4 text-soft transition-transform group-open:rotate-180" aria-hidden="true" />
       </summary>
-      <ul className="divide-y border-t pl-7">{checks.map((c) => <Rule key={c.rule} check={c} />)}</ul>
+      <ul className="pb-2 pl-7">{checks.map((c) => <Rule key={c.rule} check={c} />)}</ul>
     </details>
   );
 }
@@ -43,7 +43,7 @@ const Mark = ({ status }: { status: Check["status"] }) => (
 
 function Rule({ check: c }: { check: Check }) {
   return (
-    <li className="flex gap-3 py-3">
+    <li className="flex gap-3 py-2">
       <span className="flex h-6 items-center"><Mark status={c.status} /></span>
       <span className="min-w-0 flex-1">
         <span className="block">{c.label}</span>

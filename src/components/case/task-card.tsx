@@ -16,7 +16,7 @@ export function TaskCard({ id, task, role, onSource }: { id: string; task: Task;
   const answer = (value: string | null) => start(async () => { const r = await answerTask({ id, gap: task.gap, value }); setError("error" in r ? r.error : null); });
 
   return (
-    <div>
+    <div className="rounded-xl bg-paper p-5">
       <p className="flex items-center gap-2 text-sm text-person-ink"><span className="size-2 rounded-full bg-person" aria-hidden="true" />{task.kind === "confirm" ? "Found in the property records, not confirmed yet" : "Unclear in the document"}</p>
       <p className="mt-2 text-[17px] tracking-[-0.015em]">{task.question}</p>
       {task.kind === "confirm" ? <p className="mt-1 text-sm text-soft">Source: {task.from}</p> : null}
@@ -30,7 +30,7 @@ export function TaskCard({ id, task, role, onSource }: { id: string; task: Task;
           {task.kind === "check" ? (
             <form className="mt-5 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); answer(typed); }}>
               <div><label htmlFor={field} className="mb-1 block text-sm text-soft">{task.options.length ? "Or type what you see" : "Type what you see"}</label>
-                <input id={field} value={typed} onChange={(e) => { setTyped(e.target.value); setError(null); }} maxLength={200} autoComplete="off" className="h-9 w-52 rounded-lg border border-input px-3 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" /></div>
+                <input id={field} value={typed} onChange={(e) => { setTyped(e.target.value); setError(null); }} maxLength={200} autoComplete="off" className="h-9 w-52 rounded-lg border border-input bg-white px-3 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" /></div>
               <Button type="submit" size="lg" variant="outline" disabled={pending || !typed.trim()}>Save</Button>
             </form>
           ) : null}

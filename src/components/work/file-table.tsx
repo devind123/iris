@@ -44,7 +44,7 @@ function Row({ file, role, mine }: { file: Case; role: Role; mine: boolean }) {
   const tab = role === "compliance" ? "?tab=record" : mine && role === "assistant" && data.draft && !data.tasks.length ? "?tab=emails" : "";
   const href = `/cases/${file.id}${tab}`;
   return (
-    <li className={cn("group relative grid grid-cols-2 items-center gap-x-4 gap-y-4 border-b px-4 py-5 transition-colors last:border-b-0 hover:bg-paper has-focus-visible:bg-paper", COLUMNS)}>
+    <li className={cn("group relative grid grid-cols-2 items-center gap-x-4 gap-y-4 border-b border-[#f1efec] px-4 py-5 transition-colors last:border-b-0 hover:bg-paper has-focus-visible:bg-paper", COLUMNS)}>
         <span className="col-span-2 flex min-w-0 items-center gap-3 min-[90rem]:gap-4 xl:col-span-1">
           <Tile {...businessLook(data.business)} />
           <Cell top={<Link href={href} className="truncate outline-none after:absolute after:inset-0 focus-visible:underline focus-visible:decoration-brand focus-visible:decoration-2 focus-visible:underline-offset-4">{data.insured}</Link>} under={<span className="block truncate" title={data.business ?? undefined}>{data.business ?? "Not read yet"}</span>} />
@@ -54,7 +54,7 @@ function Row({ file, role, mine }: { file: Case; role: Role; mine: boolean }) {
         <Why outcome={row.outcome} label={row.label} tone={row.tone} short={row.short} reason={row.reason} limits={limitsBehind(data.assessment?.checks ?? [])} />
         <Cell top={<span className="truncate" title={mine ? undefined : row.holder}>{mine ? "You" : file.status === "working" ? "Iris" : row.title}</span>}
           under={<span title={`Working hours since ${weekday(file.receivedAt)}. Monday to Friday, 9 to 5 Eastern.`}>{file.decision ? "after" : "open"} {workingTime(hoursOpen(file))}</span>} />
-        <span className={cn(buttonVariants({ variant: "outline" }), "col-span-2 h-10 px-0 group-hover:border-ink group-hover:bg-ink group-hover:text-white xl:col-span-1 xl:h-9 xl:w-full")}>{row.action}</span>
+        <span className={cn(buttonVariants({ variant: "secondary" }), "col-span-2 h-10 px-0 group-hover:bg-ink group-hover:text-white xl:col-span-1 xl:h-9 xl:w-full")}>{row.action}</span>
     </li>
   );
 }

@@ -43,14 +43,14 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
           </div>
           <p className="mt-1 text-sm text-soft">submissions@tarnfield.example</p>
         </header>
-        <ul className="stagger border-t">
+        <ul className="stagger space-y-0.5 px-2 pb-4">
           {messages.map((x) => {
             const status = files.get(x.caseId)?.status;
             return (
-              <li key={x.id} className="border-b">
+              <li key={x.id}>
                 <Link href={`/inbox?m=${x.id}`} scroll={false} aria-current={x.id === open?.id ? "true" : undefined}
-                  className={cn("group relative isolate flex gap-3.5 px-5 py-3.5 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand", x.id !== open?.id && "hover:bg-paper")}>
-                  {x.id === open?.id ? <Slide id="email-here" className="bg-brand-tint shadow-[inset_2px_0_0_var(--brand)]" /> : null}
+                  className={cn("group relative isolate flex gap-3.5 rounded-lg px-3 py-3 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand", x.id !== open?.id && "hover:bg-paper")}>
+                  {x.id === open?.id ? <Slide id="email-here" className="rounded-lg bg-brand-tint" /> : null}
                   <Tile {...businessLook(files.get(x.caseId)?.data.business ?? null)} className="mt-0.5" />
                   <span className="min-w-0 flex-1">
                   <span className="flex justify-between gap-3 text-[13px] text-soft"><span className="truncate">{x.sender}</span><span className="figure shrink-0">{time(x.at)}</span></span>
@@ -78,7 +78,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
               <Link href={`/cases/${file.id}`} className={buttonVariants({ size: "lg", className: "px-4" })}>Open the case</Link>
             </span>
           </header>
-          <div className="mt-6 flex items-center gap-3 border-t pt-6">
+          <div className="mt-8 flex items-center gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#ebe4ff] text-sm font-medium text-[#6d28d9]" aria-hidden="true">{open.sender.split(" ").slice(0, 2).map((w) => w[0]).join("")}</span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4"><p className="font-medium">{open.sender}</p><p className="figure text-[13px] text-soft">{time(open.at)} ET</p></div>
@@ -87,11 +87,11 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
           </div>
           <p className="mt-7 max-w-[72ch] leading-relaxed whitespace-pre-line">{open.body}</p>
             {open.attachments.length ? (
-              <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2.5 border-t pt-5" aria-label="Attachments">
+              <ul className="mt-8 flex flex-wrap gap-2" aria-label="Attachments">
                 {open.attachments.map((name) => {
                   const sheet = name.endsWith(".xlsx");
                   const Icon = sheet ? FileSpreadsheet : FileText;
-                  return <li key={name} className="flex items-center gap-2 text-sm"><Icon className={cn("size-4", sheet ? "text-[#047857]" : "text-[#c2410c]")} strokeWidth={1.75} aria-hidden="true" />{name}</li>;
+                  return <li key={name} className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm"><Icon className={cn("size-4", sheet ? "text-[#047857]" : "text-[#c2410c]")} strokeWidth={1.75} aria-hidden="true" />{name}</li>;
                 })}
               </ul>
             ) : null}
