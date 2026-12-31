@@ -72,19 +72,19 @@ function Workspace({ cases, times }: { cases: Case[]; times: Times }) {
         </Card>
       </div>
 
-      <section className="border-t">
-        <h2 className="flex items-center gap-1.5 pt-5 pb-3 text-[15px] leading-5 font-semibold tracking-[-0.01em]">Every file <About about="every file">{HOURS} Sample files are given their arrival time when you first open Iris.</About></h2>
+      <section className="overflow-hidden rounded-xl bg-white shadow-lift">
+        <h2 className="flex items-center gap-1.5 px-5 pt-5 pb-4 text-[15px] leading-5 font-semibold tracking-[-0.01em]">Every file <About about="every file">{HOURS} Sample files are given their arrival time when you first open Iris.</About></h2>
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Every file">
           <table className="w-full min-w-[760px] text-left text-sm tabular-nums">
-            <thead className="border-b text-[13px] text-soft"><tr>{["Submission", "Now with", "Iris took", "First reply", "Working hours"].map((h) => <th key={h} className="h-10 pr-5 font-normal">{h}</th>)}</tr></thead>
+            <thead className="border-y bg-paper text-[13px] text-soft"><tr>{["Submission", "Now with", "Iris took", "First reply", "Working hours"].map((h) => <th key={h} className="h-10 px-5 font-normal">{h}</th>)}</tr></thead>
             <tbody className="stagger">
               {files.map(({ file, row, hours, time }) => (
                 <tr key={file.id} className="border-b transition-colors last:border-b-0 hover:bg-paper">
-                  <td className="h-12 pr-5 font-medium"><Link href={`/cases/${file.id}?tab=record`} prefetch={false} className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">{file.data.insured}</Link></td>
-                  <td className="pr-5">{file.decision ? <Tag tone={file.decision.action} icon={OUTCOME_ICON[file.decision.action]}>{row.title}</Tag> : row.title}</td>
-                  <td className="pr-5">{time?.seconds ? seconds(time.seconds) : "Working"}</td>
-                  <td className="pr-5">{time?.firstReply ? workingTime(workingHours(time.arrived, time.firstReply)) : <span className="text-soft">Not yet</span>}</td>
-                  <td className="w-[32%]"><span className="flex items-center gap-3"><span className="h-2 flex-1 rounded-full bg-secondary" aria-hidden="true"><span className="grow-x block h-full rounded-full" style={{ width: `${(hours / longest) * 100}%`, background: file.decision ? "#a8a29e" : "var(--brand)" }} /></span><span className="w-[92px] shrink-0 text-right">{workingTime(hours)}</span></span></td>
+                  <td className="h-12 px-5 font-medium"><Link href={`/cases/${file.id}?tab=record`} prefetch={false} className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">{file.data.insured}</Link></td>
+                  <td className="px-5">{file.decision ? <Tag tone={file.decision.action} icon={OUTCOME_ICON[file.decision.action]}>{row.title}</Tag> : row.title}</td>
+                  <td className="px-5">{time?.seconds ? seconds(time.seconds) : "Working"}</td>
+                  <td className="px-5">{time?.firstReply ? workingTime(workingHours(time.arrived, time.firstReply)) : <span className="text-soft">Not yet</span>}</td>
+                  <td className="w-[32%] px-5"><span className="flex items-center gap-3"><span className="h-2 flex-1 rounded-full bg-secondary" aria-hidden="true"><span className="grow-x block h-full rounded-full" style={{ width: `${(hours / longest) * 100}%`, background: file.decision ? "#a8a29e" : "var(--brand)" }} /></span><span className="w-[92px] shrink-0 text-right">{workingTime(hours)}</span></span></td>
                 </tr>
               ))}
             </tbody>

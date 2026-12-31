@@ -27,7 +27,7 @@ export default async function WorkPage() {
   return (
     <div className="relative isolate">
     <div className="glow absolute inset-x-0 top-0 -z-10 h-[150px]" aria-hidden="true" />
-    <div className="mx-auto max-w-[1360px] px-5 py-8 md:px-8 md:py-10 min-[90rem]:px-10">
+    <div className="mx-auto max-w-[1360px] px-5 pt-8 pb-16 md:px-8 md:pt-10 md:pb-20 min-[90rem]:px-10">
       <Follow on={cases.some((c) => c.status === "working")} />
       <header className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.025em]">{mine.length === 0 ? "Nothing needs you right now" : `${mine.length} ${mine.length === 1 ? "file needs" : "files need"} you`}</h1>
