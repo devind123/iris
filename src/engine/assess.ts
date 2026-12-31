@@ -242,7 +242,8 @@ export function assess(s: Submission, rules: Rules = CURRENT_RULES): Assessment 
   const same = (a: Outcome, b: Outcome) => a.action === b.action && a.route === b.route;
 
   const gaps = open.map((g): Gap => {
-    const mandatory = g.mandatory && g.raw.unknown === "missing";
+    // A name nobody could check can't change the rules, but no file can be decided without it.
+    const mandatory = g.mandatory && (g.raw.unknown === "missing" || g.values.length < 2);
     const found = relevant.includes(g) ? (whole ? whole.matters(g, same) : 0) : -1;
     const changes = found >= 0;
     const result: GapResult = mandatory || changes ? "blocking" : rules.neededLater.includes(g.key) ? "non_blocking" : "not_needed";
@@ -276,12 +277,14 @@ export function assess(s: Submission, rules: Rules = CURRENT_RULES): Assessment 
 
 function buildSweep(g: Open, at: (value: unknown) => Outcome): Sweep {
   if (!g.years) return { kind: "options", options: g.values.map((v) => { const o = at(v.value); return { label: v.label, outcome: o.action, route: o.route }; }) };
+  // The result can only change at a year the rules look at, and those are the values we test.
   const segments: Extract<Sweep, { kind: "scale" }>["segments"] = [];
-  for (let y = g.years[0]; y <= g.years[1]; y++) {
-    const o = at(y);
+  for (const [i, { value }] of g.values.entries()) {
+    const [from, to] = [Number(value), i + 1 < g.values.length ? Number(g.values[i + 1].value) - 1 : g.years[1]];
+    const o = at(from);
     const last = segments[segments.length - 1];
-    if (last && last.outcome === o.action && last.route === o.route) last.to = y;
-    else segments.push({ from: y, to: y, outcome: o.action, route: o.route });
+    if (last && last.outcome === o.action && last.route === o.route) last.to = to;
+    else segments.push({ from, to, outcome: o.action, route: o.route });
   }
   return { kind: "scale", segments };
 }

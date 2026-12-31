@@ -11,7 +11,7 @@ import { ModelsUnavailable } from "@/agents/models";
 import { isRole } from "@/lib/people";
 import type { Turn } from "@/lib/types";
 import { db } from "@/server/db";
-import { logError } from "@/server/log";
+import { logError } from "@/lib/log";
 import { wakeAgent } from "@/server/run";
 import { session } from "@/server/session";
 import { createStore, UserError, type Store } from "@/server/store";

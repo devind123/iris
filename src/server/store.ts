@@ -204,7 +204,7 @@ export function createStore(db: Db) {
         if (action === "refer") {
           const next = referTo(role, file.data.tiv);
           if (!next) throw new UserError("There is nobody above the CUO to refer to.");
-          await sql.query(`update cases set route = $3 where workspace_id = $1 and id = $2`, [workspace, id, next]);
+          await sql.query(`update cases set route = $3, data = $4 where workspace_id = $1 and id = $2`, [workspace, id, next, JSON.stringify({ ...file.data, referredTo: next })]);
           await record(sql, workspace, id, byline(role), `Referred to ${PEOPLE[next].name}, ${PEOPLE[next].title}`, why);
           return;
         }

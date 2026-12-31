@@ -3,6 +3,7 @@ import type { Gap } from "@/engine/assess";
 import { isUnknown } from "@/engine/submission";
 import type { CaseData, Draft, Fact, Insight, Reply } from "@/lib/types";
 import { ask, type Trace } from "./models";
+import { amountsIn, says, toNumber } from "./parse";
 import { allFacts, claimRefs } from "./present";
 
 /* Two small writers. Each has one job and a short prompt, and code puts their
@@ -70,9 +71,16 @@ export async function understandReply(d: CaseData, reply: Reply, trace: Trace): 
     const got = answers.find((y) => y.id === a.gap)!;
     const said = numbers(a.answer);
     const honest = (n: number | null) => (n !== null && said.includes(String(n)) ? n : null);
-    const value = got.value && numbers(got.value).every((n) => said.includes(n)) ? got.value : null;
+    const value = got.value && numbers(got.value).every((n) => said.includes(n)) && means(a.answer, got.value) ? got.value : null;
     return { gap: a.gap, answer: a.answer.trim(), value, min: honest(got.notBefore), max: honest(got.notAfter) };
   });
+}
+
+/** A yes or no has to be in their words, and "$62 million" must not become 62. */
+function means(answer: string, value: string): boolean {
+  if (/^(yes|no)$/i.test(value.trim())) return says(answer, /^yes$/i.test(value.trim()));
+  const scaled = amountsIn(answer).filter((a) => a.scaled).map((a) => a.value);
+  return !scaled.length || !/\d/.test(value) || scaled.includes(toNumber(value));
 }
 
 export const numbers = (s: string) => s.match(/\d[\d,.]*\d|\d/g)?.map((n) => n.replace(/[,.]/g, "")) ?? [];

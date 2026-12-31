@@ -1,5 +1,6 @@
 import { createCanvas } from "@napi-rs/canvas";
 import ExcelJS from "exceljs";
+import type { PDFPageProxy } from "pdfjs-dist";
 import { unpacksWithin } from "./unzip";
 
 /* Turns attachments into numbered lines, so the reader can say exactly where a
@@ -11,7 +12,7 @@ export type Box = { page: number; x: number; y: number; w: number; h: number };
 export type Line = { n: number; text: string; box?: Box };
 
 export type ReadDoc = { id: string; name: string } & (
-  | { kind: "text"; pages: number; lines: Line[] }
+  | { kind: "text"; pages: number; lines: Line[]; /** Pages that are only a picture, so nothing on them was read. */ pictures: number[] }
   | { kind: "scan"; pages: number; images: Uint8Array[] }
   | { kind: "sheet"; lines: Line[]; cells: Map<number, Record<string, string>>; columns: string[] }
   | { kind: "unreadable"; reason: string }
@@ -19,7 +20,7 @@ export type ReadDoc = { id: string; name: string } & (
 
 /** The broker's email as numbered lines, so it can be a source like any attachment. */
 export const mailDoc = (email: { subject: string; body: string }) => ({
-  id: "email", name: "Email", kind: "text" as const, pages: 0, lines: [`Subject: ${email.subject}`, ...email.body.split("\n")].flatMap((text, i): Line[] => (text.trim() ? [{ n: i + 1, text }] : [])),
+  id: "email", name: "Email", kind: "text" as const, pages: 0, pictures: [], lines: [`Subject: ${email.subject}`, ...email.body.split("\n")].flatMap((text, i): Line[] => (text.trim() ? [{ n: i + 1, text }] : [])),
 });
 
 const MAX_PAGES = 30;
@@ -47,10 +48,17 @@ export async function renderPage(bytes: Uint8Array, page: number, scale = 2): Pr
   return canvas.toBuffer("image/png");
 }
 
+const hasPicture = async (page: PDFPageProxy) => {
+  const { OPS } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const { fnArray } = await page.getOperatorList();
+  return [OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject].some((op) => fnArray.includes(op));
+};
+
 async function readPdf(bytes: Uint8Array) {
   const pdf = await loadPdf(bytes);
   if (pdf.numPages > MAX_PAGES) return { kind: "unreadable" as const, reason: `It has ${pdf.numPages} pages; the limit is ${MAX_PAGES}.` };
   const lines: Line[] = [];
+  const pictures: number[] = [];
   for (let page = 1; page <= pdf.numPages; page++) {
     const p = await pdf.getPage(page);
     const { width, height } = p.getViewport({ scale: 1 });
@@ -59,6 +67,7 @@ async function readPdf(bytes: Uint8Array) {
       const size = item.height || Math.abs(item.transform[3]);
       return [{ text: item.str.trim(), x: item.transform[4], top: height - item.transform[5] - size, w: item.width, h: size }];
     });
+    if (!words.length && await hasPicture(p)) pictures.push(page);
     // Words that share a height on the page are one line; wide gaps are table columns,
     // and pieces that touch are one word, split by a joined letter such as "fi".
     const rows: (typeof words)[] = [];
@@ -82,7 +91,7 @@ async function readPdf(bytes: Uint8Array) {
     for (let page = 1; page <= pdf.numPages; page++) images.push(await renderPage(bytes, page));
     return { kind: "scan" as const, pages: pdf.numPages, images };
   }
-  return { kind: "text" as const, pages: pdf.numPages, lines };
+  return { kind: "text" as const, pages: pdf.numPages, lines, pictures };
 }
 
 const show = (value: ExcelJS.CellValue): string => {

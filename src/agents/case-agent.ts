@@ -3,14 +3,15 @@ import { z } from "zod";
 import { assess, type Gap } from "@/engine/assess";
 import { CURRENT_RULES } from "@/engine/rules";
 import { isUnknown } from "@/engine/submission";
-import { routeFor } from "@/lib/authority";
+import { higher, routeFor } from "@/lib/authority";
 import type { CaseData, CaseStatus, Decider, Reply, Task } from "@/lib/types";
 import { readDocuments, type Attachment } from "./documents";
 import { frame, plainQuestion, understandReply, writeBrief, writeRequest, type Understood } from "./helpers";
 import { choose, ModelsUnavailable, type Trace } from "./models";
+import { flat, isPlain } from "./parse";
 import { applyReading, refresh, valueLabel } from "./present";
 import { findProperty } from "./property-records";
-import { readSubmission } from "./reader";
+import { readSubmission, type Reading } from "./reader";
 import { narrowYear, settleFact } from "./settle";
 
 /* The case agent. It wakes on an event, looks at the case, picks one step at a
@@ -169,15 +170,19 @@ const statusOf = (d: CaseData): CaseStatus => (!blocking(d).length ? "ready" : d
 export async function runCase(start: CaseData, wake: Wake, host: Host): Promise<CaseData> {
   const began = Date.now();
   let d = start;
-  const route = () => d.assessment?.recommendation?.route ?? routeFor(d.tiv);
+  const route = () => {
+    const byRules = d.assessment?.recommendation?.route ?? routeFor(d.tiv);
+    return d.referredTo ? higher(d.referredTo, byRules) : byRules;
+  };
   const keep = (status: CaseStatus) => host.save(d, status, route());
 
-  const reply = d.reply;
+  let reply = d.reply;
   if (wake === "arrived" || reply?.files.length) {
     const docs = await readDocuments(await host.files());
     await host.log("Document reader", `Opened ${docs.length} ${docs.length === 1 ? "attachment" : "attachments"}`, docs.map((x) => `${x.name}${x.kind === "scan" ? " (a scan, so two models read it separately)" : x.kind === "unreadable" ? " (could not be opened)" : ""}`).join(", "));
     const reading = await readSubmission({ received: host.received, email: host.email, docs, trace: host.trace });
-    // A second reading must not lose what people have already settled.
+    // A second reading must not lose what people have already settled, or give it to another building.
+    if (d.submission) { d = carryOver(d, reading); reply = d.reply; }
     const submission = Object.entries(d.answers).reduce((s, [gap, raw]) => settleFact(s, gap, raw) ?? s, reading.submission);
     d = applyReading(d, { ...reading, submission }, docs, assess(submission), host.email);
     const found = Object.keys(reading.sources).length;
@@ -249,12 +254,41 @@ export async function runCase(start: CaseData, wake: Wake, host: Host): Promise<
   return d;
 }
 
+/** Building ids come from the order in the documents, and a new schedule can have another order. So everything we know
+    by id moves to the building with the same name and address, and what has no such building any more is dropped. */
+export function carryOver(d: CaseData, reading: Pick<Reading, "submission" | "addresses">): CaseData {
+  const now = reading.submission.buildings;
+  const only = <T,>(list: T[]) => (list.length === 1 ? list[0] : undefined);
+  const ids = new Map(d.submission!.buildings.map((old) => {
+    const name = now.filter((b) => flat(b.name) === flat(old.name));
+    const address = d.addresses[old.id] ? now.filter((b) => flat(reading.addresses[b.id] ?? "") === flat(d.addresses[old.id])) : [];
+    return [old.id, (only(name.filter((b) => address.includes(b))) ?? only(name) ?? only(address))?.id ?? null];
+  }));
+  /** The id a gap has now, or null when its building or claim is gone. */
+  const moved = (gap: string): string | null => {
+    const [group, id, ...key] = gap.split(".");
+    if (group === "buildings" && id) { const to = ids.get(id); return to ? [group, to, ...key].join(".") : null; }
+    if (group !== "claims" || !id) return gap;
+    const at = (s: CaseData["submission"]) => (s && !isUnknown(s.claims) ? s.claims.find((c) => c.id === id) : undefined);
+    const [was, is] = [at(d.submission), at(reading.submission)];
+    return was && is && was.cause === is.cause && (JSON.stringify(was.date) === JSON.stringify(is.date) || JSON.stringify(was.paid) === JSON.stringify(is.paid)) ? gap : null;
+  };
+  const list = (gaps: string[]) => gaps.flatMap((g) => moved(g) ?? []);
+  const keyed = (known: Record<string, string>) => Object.fromEntries(Object.entries(known).flatMap(([g, v]) => { const to = moved(g); return to ? [[to, v]] : []; }));
+  const about = <T extends { gap: string }>(items: T[]) => items.flatMap((x) => { const gap = moved(x.gap); return gap ? [{ ...x, gap }] : []; });
+  return {
+    ...d, answers: keyed(d.answers), settled: keyed(d.settled), unclear: keyed(d.unclear), asked: list(d.asked), askBroker: list(d.askBroker), tasks: about(d.tasks),
+    lookups: d.lookups.flatMap((l) => { const building = ids.get(l.building); return building ? [{ ...l, building }] : []; }),
+    draft: d.draft && { ...d.draft, questions: about(d.draft.questions) }, reply: d.reply && { ...d.reply, answers: about(d.reply.answers) },
+  };
+}
+
 /** Works a broker's reply into the case, and decides what is still open. */
 async function takeReply(d: CaseData, reply: Reply, host: Host): Promise<CaseData> {
   const understood = await understandReply(d, reply, host.trace).catch((e): Understood[] => {
     if (!(e instanceof ModelsUnavailable)) throw e;
     // Without a model, only an answer that is already a plain value can be used.
-    return reply.answers.filter((a) => a.answer.trim()).map((a) => ({ gap: a.gap, answer: a.answer.trim(), value: a.answer.trim().length <= 24 ? a.answer.trim() : null, min: null, max: null }));
+    return reply.answers.filter((a) => a.answer.trim()).map((a) => ({ gap: a.gap, answer: a.answer.trim(), value: isPlain(a.answer) ? a.answer.trim() : null, min: null, max: null }));
   });
   let next: CaseData = { ...d, reply: null };
   for (const u of understood) {

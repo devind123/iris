@@ -1,5 +1,3 @@
-import "server-only";
-
 /** Logs what went wrong and never what was in it: a model error can carry the text of a broker's document. */
 export function logError(where: string, error: unknown) {
   const cause = error instanceof Error ? error.cause : undefined;

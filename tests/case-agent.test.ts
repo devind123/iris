@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { finished, runCase, type Host } from "@/agents/case-agent";
-import { repeatedCause } from "@/agents/helpers";
+import { carryOver, finished, runCase, type Host } from "@/agents/case-agent";
+import { repeatedCause, understandReply } from "@/agents/helpers";
 import { settleFact } from "@/agents/settle";
 import { assess } from "@/engine/assess";
 import { MISSING, type Building, type Submission } from "@/engine/submission";
@@ -22,8 +22,9 @@ const start = (building: Partial<Building> = {}, over: Partial<Submission> = {})
 const run = async (d: CaseData) => {
   const log: string[] = [];
   let status = "" as CaseStatus;
-  const host: Host = { email: { from: "", subject: "New submission: Test Co", body: "" }, received: "2026-12-29", files: async () => [], trace: [], log: async (actor, title, detail) => { log.push(`${actor}: ${title}. ${detail ?? ""}`); }, save: async (_, s) => { status = s; } };
-  return { data: await runCase(d, "person", host), log, status: () => status };
+  let route = "";
+  const host: Host = { email: { from: "", subject: "New submission: Test Co", body: "" }, received: "2026-12-29", files: async () => [], trace: [], log: async (actor, title, detail) => { log.push(`${actor}: ${title}. ${detail ?? ""}`); }, save: async (_, s, r) => { status = s; route = r; } };
+  return { data: await runCase(d, "person", host), log, status: () => status, route: () => route };
 };
 const pick = (tool: string, input = {}) => ({ tool, input: { reason: "Because", ...input } });
 const busy = () => { model.choose.mockRejectedValue(new model.Busy()); model.ask.mockRejectedValue(new model.Busy()); };
@@ -160,6 +161,28 @@ describe("when the broker replies", () => {
   });
   it("still understands a plain answer when the models are down", async () => {
     expect((await reply("2016", null)).status()).toBe("ready");
+  });
+  it.each(["Before 2010", "After 1995", "Not sure", "2009 or 2016"])("doesn't take %s for an exact answer when the models are down", async (answer) => {
+    const r = await reply(answer, null);
+    expect(r.data.submission!.buildings[0].roofYear).toEqual(MISSING);
+    expect(r.data.assessment!.recommendation).toBeNull();
+  });
+  it.each([["I will ask the owner", "yes", null], ["Not sure", "no", null], ["Yes, throughout", "yes", "yes"], ["It isn't sprinklered", "no", "no"], ["It isn't sprinklered", "yes", null], ["$62 million", "62", null], ["$62 million", "$62 million", "$62 million"]])("%s, read as %s", async (answer, value, want) => {
+    model.ask.mockResolvedValue({ answers: [{ id: "x", value, notBefore: null, notAfter: null }] });
+    expect((await understandReply(start(), { answers: [{ gap: "x", question: "?", answer }], files: [] }, []))[0].value).toBe(want);
+  });
+  it("never undoes a referral a person made", async () => {
+    busy();
+    const d = { ...start({}, { payroll: MISSING }), handedOver: true, asked: ["payroll"], referredTo: "senior" as const, reply: { answers: [{ gap: "payroll", question: "Payroll?", answer: "900000" }], files: [] } };
+    const r = await run(d);
+    expect([r.status(), r.route(), r.data.submission!.payroll]).toEqual(["ready", "senior", 900_000]);
+    expect((await run({ ...d, referredTo: undefined })).route()).toBe("underwriter");
+  });
+  it("keeps an answer with its building when a new schedule changes the order", () => {
+    const d = { ...start(), submission: { ...start().submission!, buildings: [b(), b({ id: "b2", name: "Annex" })] }, addresses: { b1: "1 Elm St", b2: "2 Elm St" }, answers: { [ROOF]: "2020", "buildings.b2.roofYear": "2001", payroll: "5" }, asked: [ROOF], lookups: [{ building: "b1", address: "1 Elm St", found: null }] };
+    const next = { ...d.submission, buildings: [b({ id: "p1", name: "Warehouse" }), b({ id: "p2", name: "Hotel" })] };
+    expect(carryOver(d, { submission: next, addresses: { p1: "9 Oak St", p2: "1 Elm St" } })).toMatchObject({ answers: { "buildings.p2.roofYear": "2020", payroll: "5" }, asked: ["buildings.p2.roofYear"], lookups: [{ building: "p2" }] });
+    expect(Object.keys(carryOver(d, { submission: next, addresses: { p1: "9 Oak St", p2: "1 Elm St" } }).answers)).toHaveLength(2);
   });
 });
 

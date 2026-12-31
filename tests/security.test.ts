@@ -7,7 +7,7 @@ import { settleFact } from "@/agents/settle";
 import { unpacksWithin } from "@/agents/unzip";
 import { isRole } from "@/lib/people";
 import { fromPglite, SCHEMA, type Db } from "@/server/db";
-import { logError } from "@/server/log";
+import { logError } from "@/lib/log";
 import { sampleFile } from "@/server/samples";
 import { createStore, KEEP_DAYS, LIVE_LIMITS, STEP_LIMITS, type Store } from "@/server/store";
 

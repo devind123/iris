@@ -6,7 +6,7 @@ import { cache } from "react";
 import { isRole } from "@/lib/people";
 import type { Role } from "@/lib/types";
 import { db } from "./db";
-import { logError } from "./log";
+import { logError } from "@/lib/log";
 import { createStore } from "./store";
 
 /** Where a request came from, as a keyed hash that can't be turned back into an address. The host sets this header itself. */

@@ -1,19 +1,20 @@
 import type { Building, Claim, Submission } from "@/engine/submission";
-import { isUnknown } from "@/engine/submission";
+import { isUnknown, MISSING } from "@/engine/submission";
 import { CURRENT_RULES } from "@/engine/rules";
-import { toDay, toNumber, toYear, toYes } from "./reader";
+import { toDay, toNumber, toRewired, toState, toYear, toYes } from "./parse";
 
 const PARSE: Record<string, (raw: string) => unknown> = {
   value: toNumber, area: toNumber, revenue: toNumber, payroll: toNumber, paid: toNumber,
-  built: toYear, roofYear: toYear, startDate: toDay, date: toDay, sprinklers: toYes, rewired: toYes, warehouse: toYes,
-  state: (raw) => raw.trim().toUpperCase().match(/^[A-Z]{2}$/)?.[0] ?? null, insured: (raw) => raw.trim() || null,
+  built: toYear, roofYear: toYear, startDate: toDay, date: toDay, sprinklers: toYes, warehouse: toYes,
+  state: toState, insured: (raw) => raw.trim() || null,
   industry: (raw) => (raw === "accepted" || CURRENT_RULES.excludedIndustries.includes(raw) ? raw : null),
 };
 
 /** Puts a value a person has settled into the submission. Returns null if it doesn't make sense. */
 export function settleFact(s: Submission, gap: string, raw: string): Submission | null {
   const key = gap.split(".").at(-1)!;
-  const value = Object.hasOwn(PARSE, key) ? PARSE[key](raw) : null;
+  const building = s.buildings.find((b) => gap.startsWith(`buildings.${b.id}.`));
+  const value = key === "rewired" ? toRewired(raw, building?.built ?? MISSING) : Object.hasOwn(PARSE, key) ? PARSE[key](raw) : null;
   if (value === null) return null;
   if (typeof value === "number" && (key === "built" || key === "roofYear") && value > Number(s.received.slice(0, 4))) return null;
   return put(s, gap, value);

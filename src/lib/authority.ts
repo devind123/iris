@@ -9,6 +9,10 @@ export const LIMITS: Record<Decider, number> = {
 
 export const isDecider = (role: Role): role is Decider => role in LIMITS;
 
+const RANK: Decider[] = ["underwriter", "senior", "cuo"];
+/** The more senior of two people. */
+export const higher = (a: Decider, b: Decider) => (RANK.indexOf(a) >= RANK.indexOf(b) ? a : b);
+
 /** The lowest role with enough authority for this value. */
 export function routeFor(tiv: number): Decider {
   if (tiv <= LIMITS.underwriter) return "underwriter";

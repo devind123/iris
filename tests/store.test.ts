@@ -1,5 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { assess } from "@/engine/assess";
 import { referTo, routeFor } from "@/lib/authority";
 import { fromPglite, SCHEMA, type Db } from "@/server/db";
 import { recordedRuns, sampleFile, sampleMail } from "@/server/samples";
@@ -26,6 +27,16 @@ describe("authority", () => {
   });
   it("refers upwards", () => {
     expect([referTo("underwriter", 4_000_000), referTo("senior", 30_000_000), referTo("cuo", 90_000_000)]).toEqual(["senior", "cuo", null]);
+  });
+});
+
+describe("speed", () => {
+  it("tests a schedule of 500 buildings with two unknowns each without holding up the server", () => {
+    const [first] = recordedRuns().find((r) => r.id === DELMAR)!.data.submission!.buildings;
+    const s = { ...recordedRuns().find((r) => r.id === DELMAR)!.data.submission!, buildings: Array.from({ length: 500 }, (_, i) => ({ ...first, id: `b${i}`, value: 300_000, built: { unknown: "missing" as const }, roofYear: { unknown: "missing" as const } })) };
+    const began = performance.now();
+    expect(assess(s).recommendation).toBeNull();
+    expect(performance.now() - began).toBeLessThan(2000);
   });
 });
 

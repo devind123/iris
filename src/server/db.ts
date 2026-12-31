@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
-import { logError } from "./log";
+import { logError } from "@/lib/log";
 
 /** The small part of Postgres this app uses. PGlite runs it locally, a hosted Postgres in production. */
 export type Sql = { query<T>(text: string, params?: unknown[]): Promise<{ rows: T[] }> };

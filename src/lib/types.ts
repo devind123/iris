@@ -79,6 +79,8 @@ export type CaseData = {
   /** A broker reply the agent has not worked through yet. */
   reply: Reply | null;
   handedOver: boolean;
+  /** Who a person referred the file to. New facts never undo that. */
+  referredTo?: Decider;
   run: RunInfo;
 };
 

@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readDocuments, type ReadDoc } from "@/agents/documents";
-import { readSubmission, toDay, toNumber, toYear, toYes, unitOf } from "@/agents/reader";
+import { prints, stateIn, toDay, toNumber, toYear, toYes, unitOf } from "@/agents/parse";
+import { readSubmission } from "@/agents/reader";
 import { assess } from "@/engine/assess";
 
 /* The model is replaced here with answers we choose, including dishonest ones.
@@ -11,15 +12,16 @@ const ask = vi.hoisted(() => vi.fn());
 vi.mock("@/agents/models", () => ({ ask, PRIMARY: "one", SECOND: "two" }));
 beforeEach(() => { ask.mockReset(); });
 
-const text = (id: string, ...lines: string[]): ReadDoc => ({ id, name: `${id}.pdf`, kind: "text", pages: 1, lines: lines.map((t, i) => ({ n: i + 1, text: t })) });
+const text = (id: string, ...lines: string[]): ReadDoc => ({ id, name: `${id}.pdf`, kind: "text", pages: 1, pictures: [], lines: lines.map((t, i) => ({ n: i + 1, text: t })) });
 const scan: ReadDoc = { id: "scan", name: "Scan.pdf", kind: "scan", pages: 1, images: [new Uint8Array()] };
 const answer = (over = {}) => ({
   insured: { raw: "Acme", at: "form:1" }, business: null, startDate: { raw: "March 1, 2027", at: "form:2" }, revenue: { raw: "$5,000,000", at: "form:3" }, payroll: null,
-  industry: "none of these", claims: { historyAttached: true, rows: [] }, schedule: null, buildings: [], remarks: [], instructions: [], ...over,
+  industry: "none of these", claims: { historyAttached: true, rows: [], proof: "history:1" }, schedule: null, buildings: [], remarks: [], instructions: [], ...over,
 });
 const form = text("form", "Insured | Acme", "Start | March 1, 2027", "Revenue | $5,000,000", "Main building | 1 Elm St, Dayton, OH | $4,000,000 | 1990 | 2015 | 20,000 | Yes");
 const main = { name: "Main building", address: "1 Elm St, Dayton, OH", use: "Office", isWarehouse: false, value: "$4,000,000", built: "1990", roofYear: "2015", area: "20,000", sprinklers: "Yes", rewired: null, at: "form:4" };
-const read = (docs: ReadDoc[]) => readSubmission({ received: "2026-12-29", email: { from: "", subject: "Hi", body: "Hello" }, docs, trace: [] });
+const history = text("history", "Claims history | No claims reported");
+const read = (docs: ReadDoc[], body = "Hello", claims: ReadDoc[] = [history]) => readSubmission({ received: "2026-12-29", email: { from: "", subject: "Hi", body }, docs: [...docs, ...claims], trace: [] });
 
 describe("turning print into values", () => {
   it.each([["$9,600,000", 9_600_000], ["$1.2M", 1_200_000], ["340k", 340_000], ["48,000 sq ft", 48_000], ["n/a", null]])("number %s", (raw, want) => expect(toNumber(raw)).toBe(want));
@@ -179,5 +181,77 @@ describe("when two sources disagree", () => {
   it("keeps a cause only when it is printed on that claim's line", async () => {
     const { claims } = (await readWith(null)).submission;
     expect((claims as { cause?: string }[]).map((c) => c.cause)).toEqual(["Burst pipe", undefined]);
+  });
+});
+
+/* Each of these once came out as a value that was wrong but looked known, which
+   the gap test can't catch. */
+describe("print that is easy to misread", () => {
+  const outcome = async (docs: ReadDoc[], body?: string, claims?: ReadDoc[]) => { const { submission: s } = await read(docs, body, claims); const a = assess(s); return a.recommendation?.action ?? a.gaps.filter((g) => g.result === "blocking").map((g) => g.id.split(".").at(-1)); };
+  const withRow = (row: string, revenue = "$5,000,000") => text("form", "Insured | Acme", "Start | March 1, 2027", `Revenue | ${revenue}`, row);
+  const line = "Main building | 1 Elm St, Dayton, OH | $4,000,000 | 1990 | 2015 | 20,000 | Yes";
+
+  it.each([["$4.2MM", 4_200_000], ["$1.2B", 1_200_000_000], ["$1.2 billion", 1_200_000_000], ["$4.2 mil", 4_200_000], ["2 bldgs, $5,000,000", 5_000_000], ["50,000sf", 50_000], ["$4.2zz", null], ["$1M to $2M", null], ["-5000", null], ["(5,000)", null], ["1.200.000", null]])("amount %s", (raw, want) => expect(toNumber(raw)).toBe(want));
+  it.each([["Before 2010", null], ["2009 to 2012", null], ["Replaced 2014", 2014]])("year %s", (raw, want) => expect(toYear(raw)).toBe(want));
+  it.each([["31/12/2027", "2027-12-31"], ["02/30/2027", null], ["2027-13-45", null], ["February 30, 2027", null], ["March 2027", null], ["1st March 2027", "2027-03-01"]])("date %s", (raw, want) => expect(toDay(raw)).toBe(want));
+  it.each(["N/A", "Not known", "Not sure", "No idea, will check", "No data", "Yes, partially"])("%s is neither yes nor no", (raw) => expect(toYes(raw)).toBeNull());
+  it.each([["thousands of customers", 1], ["We sold thousands of units", 1], ["Values are in thousands of dollars", 1000], ["All values in thousands", 1000]])("unit in %s", (raw, want) => expect(unitOf(raw)).toBe(want));
+  it.each([["Dayton, OH 45402", "OH"], ["Miami, Florida", "FL"], ["Tampa, fl 33601, USA", "FL"], ["Dayton OH 45402", "OH"], ["12 Florida Avenue", null]])("state in %s", (raw, want) => expect(stateIn(raw)).toBe(want));
+  it("a part of a number is not that number", () => {
+    expect([prints("Value | $19,600,000", "9,600,000"), prints("Revenue | $62 million", "$62"), prints("Revenue | $62 million", "$62 million"), prints("Paid $9,600,000.00", "$9,600,000"), prints("19 | 90", "1990"), prints("November", "No"), prints("x", "")]).toEqual([false, false, true, true, false, false, false]);
+  });
+  it("holds a file whose claims history is a scan or won't open", async () => {
+    ask.mockImplementation(async ({ purpose }) => (purpose === "Read documents" ? answer({ buildings: [main], claims: { historyAttached: true, rows: [], proof: null } }) : { lines: ["Loss run", "May 1, 2024 | Fire | $2,000,000"], buildings: [] }));
+    expect(await outcome([form], "Hello", [{ ...scan, id: "losses", name: "Attachment 3.pdf" } as ReadDoc])).toEqual(["claims"]);
+    expect(await outcome([form], "Hello", [{ id: "claims-history", name: "Claims history.pdf", kind: "unreadable", reason: "Damaged" }])).toEqual(["claims"]);
+    expect(await outcome([form], "No claims at all", [])).toEqual(["claims"]);
+    expect((await read([form], "Hello", [{ ...history, name: "Claims history.pdf", pictures: [2] } as ReadDoc])).unreadable[0].name).toBe("Page 2 of Claims history.pdf");
+  });
+  it("reads units in a printed table, and the shorthand MM", async () => {
+    const list = text("list", "Location | Address | TIV ($000) | Built | Roof", line.replace("$4,000,000", "12,500").replace("2015", "1985"));
+    ask.mockResolvedValue(answer({ buildings: [{ ...main, value: "12,500", roofYear: "1985", at: "list:2" }] }));
+    const r = await read([form, list]);
+    expect(r.submission.buildings[0].value).toBe(12_500_000);
+    expect(r.discrepancies).toMatchObject([{ about: "Units", sources: [{ doc: "list", line: 1 }] }]);
+    expect(assess(r.submission).recommendation).toMatchObject({ action: "refer", route: "senior" });
+    ask.mockResolvedValue(answer({ buildings: [{ ...main, value: "$4.2MM", roofYear: "1985" }] }));
+    expect(await outcome([withRow(line.replace("$4,000,000", "$4.2MM").replace("2015", "1985"))])).toBe("refer");
+  });
+  it("doesn't take an original wiring date for a rewiring", async () => {
+    for (const rewired of ["Original 1948", "1948"]) {
+      ask.mockResolvedValue(answer({ buildings: [{ ...main, built: "1948", rewired }] }));
+      expect(await outcome([withRow(`${line.replace("1990", "1948")} | ${rewired}`)])).not.toBe("quote");
+    }
+  });
+  it("holds a file with no insured name", async () => {
+    ask.mockResolvedValue(answer({ buildings: [main], insured: { raw: "", at: "form:1" } }));
+    expect(await outcome([form])).toEqual(["insured"]);
+  });
+  it("gives buildings from two scans their own ids", async () => {
+    ask.mockImplementation(async ({ purpose }) => (purpose === "Read documents" ? answer() : { lines: [], buildings: [{ ...main, name: purpose }] }));
+    expect((await read([form, scan, { ...scan, id: "two", name: "Two.pdf" } as ReadDoc])).submission.buildings.map((b) => b.id)).toEqual(["s1", "s2"]);
+  });
+  it("holds a location only one of two readers saw", async () => {
+    let n = 0;
+    ask.mockImplementation(async ({ purpose }) => (purpose === "Read documents" ? answer() : { lines: [], buildings: n++ ? [main, { ...main, name: "Annex" }] : [main] }));
+    const { submission } = await read([form, scan]);
+    expect(submission.buildings).toHaveLength(2);
+    expect(assess(submission).recommendation).toBeNull();
+  });
+
+  describe("in a spreadsheet", () => {
+    const columns = { name: "A", address: null, state: "E", use: null, value: "B", built: "C", roofYear: "D", area: null, sprinklers: null, rewired: null };
+    const { buildings: _none, ...rest } = answer({ schedule: { document: "schedule", headerLine: 1, columns, warehouseUses: [] } });
+    void _none;
+    const sheet = (...rows: [string, string, string, string, string][]) => ({ id: "schedule", name: "S.xlsx", kind: "sheet", columns: ["A", "B", "C", "D", "E"], lines: [], cells: new Map([["Site", "Value", "Built", "Roof", "State"], ...rows].map((r, i) => [i + 1, Object.fromEntries(r.flatMap((v, j) => (v ? [["ABCDE"[j], v]] : [])))])) }) as ReadDoc;
+    beforeEach(() => { ask.mockResolvedValue(rest); });
+    it.each(["Florida", "fl", "FL"])("%s is an excluded state", async (state) => expect(await outcome([form, sheet(["Shop", "3000000", "1990", "2015", state])])).toBe("refer"));
+    it("a state nobody knows holds the file", async () => expect(await outcome([form, sheet(["Shop", "3000000", "1990", "2015", "Region 4"])])).toEqual(["state"]));
+    it("an email that mentions thousands of customers changes no values", async () => expect((await read([form, sheet(["Shop", "3000000", "1990", "2015", "OH"])], "They serve thousands of customers")).submission.buildings[0].value).toBe(3_000_000));
+    it("a shop called Total is a location, and the total is not", async () => {
+      const { submission } = await read([form, sheet(["Shop", "3000000", "1990", "2015", "OH"], ["Total Wine store", "9000000", "1990", "1980", "OH"], ["Total", "12000000", "", "", ""])]);
+      expect(submission.buildings.map((b) => b.name)).toEqual(["Shop", "Total Wine store"]);
+      expect(assess(submission).recommendation?.action).toBe("refer");
+    });
   });
 });

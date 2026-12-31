@@ -4,13 +4,11 @@ import { CURRENT_RULES } from "@/engine/rules";
 import { isUnknown, MISSING, type Building, type Claim, type Maybe, type Submission } from "@/engine/submission";
 import { mailDoc, type Box, type Line, type ReadDoc } from "./documents";
 import { ask, PRIMARY, SECOND, type Trace } from "./models";
+import { flat, inUnits, prints, stateIn, toDay, toNumber, toRewired, toState, toYear, toYes, unitOf, wordsOf } from "./parse";
 
 /* The document reader. The model finds values and says where they are. Code
    copies, converts and checks them: a value that isn't on the line the model
    points to is never used as a fact. */
-
-/** A year in a rewiring column means it was done then. */
-const toRewired = (raw: string) => toYes(raw) ?? (toYear(raw) !== null ? true : null);
 
 export type Source = { doc: string; line: number; column?: string; box?: Box };
 /** `why` says which source Iris trusts, and the reason, when two disagree. */
@@ -47,6 +45,7 @@ const Common = z.object({
     historyAttached: z.boolean().describe("True only if a claims or loss history document is attached, even one that lists no claims"),
     issuer: found.describe("The insurance company that issued that document, from its letterhead or text. Null if it isn't named."),
     rows: z.array(z.object({ date: z.string(), paid: z.string(), cause: z.string().nullable().describe("The cause or description, exactly as printed"), at })).describe("One per claim in that document, without the total row"),
+    proof: at.nullable().describe("The line that shows what that document says: its heading, a claim, or the words saying there were none. Null if you can't point to a line"),
   }),
   remarks: z.array(z.object({
     about: z.enum(["claims", "sprinklers", "built", "roofYear", "area", "value", "rewired"]),
@@ -78,39 +77,7 @@ const SCAN = z.object({
   buildings: z.array(PageBuilding.omit({ at: true }).extend({ valueBox: z.array(z.number()).nullable().describe("Where the total insured value is printed, as [ymin, xmin, ymax, xmax] from 0 to 1000 on the page") })),
 });
 
-/* ---------- turning printed text into values ---------- */
-
-const flat = (s: string) => s.toLowerCase().replace(/[\s|]+/g, "");
-export function toNumber(raw: string): number | null {
-  const m = raw.replace(/,/g, "").match(/(\d+(?:\.\d+)?)\s*(k|m|million|thousand)?\b/i);
-  if (!m) return null;
-  const by = /^m/i.test(m[2] ?? "") ? 1_000_000 : m[2] ? 1000 : 1;
-  return Math.round(Number(m[1]) * by);
-}
-/** How many dollars one unit stands for, when a heading says "$000" or "in millions". */
-export function unitOf(text: string): number {
-  if (/\$\s?0{3}s?\b|\(\s*\$?\s?0?0{3}'?s?\s*\)|\bin\s+(us\s*)?\$?\s?(0{3}'?s?|thousands)\b|\$\s?k\b|\(\s*k\s*\)|\bthousands\b/i.test(text)) return 1000;
-  if (/\(\s*\$\s?m(illions?)?\s*\)|\bin\s+\$?\s?millions\b/i.test(text)) return 1_000_000;
-  return 1;
-}
-export function toYear(raw: string): number | null {
-  const y = raw.match(/\b(1[89]\d\d|20\d\d)\b/);
-  return y ? Number(y[1]) : null;
-}
-export function toDay(raw: string): string | null {
-  const us = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (us) return `${us[3]}-${us[1].padStart(2, "0")}-${us[2].padStart(2, "0")}`;
-  if (/^\d{4}-\d\d-\d\d$/.test(raw)) return raw;
-  if (!/\d{4}/.test(raw)) return null; // a date without a year is not a date we can use
-  const parsed = new Date(`${raw} UTC`);
-  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString().slice(0, 10);
-}
-export function toYes(raw: string): boolean | null {
-  if (/^(y|yes|full|fully|true|sprinklered)\b/i.test(raw.trim())) return true;
-  if (/^(n|no|none|not|false|nil|unsprinklered)\b/i.test(raw.trim())) return false;
-  return null;
-}
-const toState = (text: string) => text.match(/,\s*([A-Z]{2})(?:\s+\d{5}(?:-\d{4})?)?\s*$/)?.[1] ?? null;
+/* ---------- finding things in the documents ---------- */
 
 /** The models call a document by its label or by its file name. Both are fine. */
 const named = <D extends ReadDoc>(docs: D[], ref: string) => docs.find((d) => d.id === ref.trim() || flat(d.name) === flat(ref));
@@ -166,10 +133,10 @@ export async function readSubmission(input: { received: string; email: { from: s
   /** The check at the heart of the reader: is this text really on that line? */
   const verified = (raw: string, ref: string) => {
     const here = lineAt(ref);
-    if (here && flat(here.text).includes(flat(raw))) return here.source;
+    if (here && prints(here.text, raw)) return here.source;
     // The value may be right and the line number off by a little. Look for it, in the same document only.
     const { doc } = locate(all, ref);
-    const near = doc && "lines" in doc ? doc.lines.filter((l) => flat(l.text).includes(flat(raw))) : [];
+    const near = doc && "lines" in doc ? doc.lines.filter((l) => prints(l.text, raw)) : [];
     return near.length === 1 && doc ? { doc: doc.id, line: near[0].n } : null;
   };
   /** In a printed table a cell can wrap, so its later words may sit on the next two lines. Its number must not. */
@@ -180,11 +147,11 @@ export async function readSubmission(input: { received: string; email: { from: s
     if (!doc || !("lines" in doc)) return null;
     const from = doc.lines.findIndex((l) => l.n === line);
     if (from < 0) return null;
-    const own = flat(doc.lines[from].text);
-    const near = flat(doc.lines.slice(from, from + 3).map((l) => l.text).join(" "));
-    const words = raw.split(/\s+/).map(flat).filter(Boolean);
-    const isAmount = (w: string) => /^\$?\d{1,3}(,\d{3})+$/.test(w);
-    return words.length > 1 && words.every((w) => (isAmount(w) ? own : near).includes(w)) && own.includes(words[0]) ? { doc: doc.id, line } : null;
+    const own = doc.lines[from].text;
+    const near = doc.lines.slice(from, from + 3).map((l) => l.text).join(" | ");
+    const words = wordsOf(raw);
+    const isAmount = (w: string) => /^\$?\d{1,3}(,\d{3})+/.test(w);
+    return words.length > 1 && words.every((w) => prints(isAmount(w) ? own : near, w)) && prints(own, words[0]) ? { doc: doc.id, line } : null;
   };
   /** A row that wraps covers several lines. Its first line is the one with the name on it. */
   const rowOf = (name: string, ref: string) => {
@@ -196,17 +163,33 @@ export async function readSubmission(input: { received: string; email: { from: s
     return hit === undefined ? ref : `${doc.id}:${doc.lines[hit].n}`;
   };
   const field = <V,>(id: string, f: z.infer<typeof found>, parse: (raw: string) => V | null): Maybe<V> => {
-    if (!f) return MISSING;
+    if (!f || !flat(f.raw)) return MISSING;
     const source = verified(f.raw, f.at);
     if (source) sources[id] = source;
     const value = parse(f.raw.trim());
     return source && value !== null ? value : { unknown: "uncertain" };
   };
 
+  /** An amount, in the unit its own line or the heading above it gives. */
+  const amount = (source: Source | null, raw: string): Maybe<number> => {
+    const n = source && toNumber(raw);
+    if (!source || n === null) return { unknown: "uncertain" };
+    const doc = all.find((d) => d.id === source.doc);
+    const above = doc?.kind === "text" ? doc.lines.filter((l) => l.n <= source.line).map((l) => l.text) : [];
+    const unit = unitOf(above.at(-1) ?? "") > 1 ? unitOf(above.at(-1)!) : Math.max(1, ...above.slice(-60).map(unitOf));
+    const value = inUnits(raw, unit)!;
+    if (value === n) return n;
+    // A billion dollars is more likely a heading we misread than an amount.
+    if (value >= 1e9) return { unknown: "uncertain", readings: [n, value], evidence: `${doc!.name}, whose values may be in thousands` };
+    const heading = above.findLastIndex((t) => unitOf(t) > 1);
+    if (!reading.discrepancies.some((d) => d.about === "Units")) reading.discrepancies.push({ about: "Units", text: `${doc!.name} gives amounts in ${unit === 1000 ? "thousands" : "millions"} of dollars. Iris converted them.`, sources: doc && "lines" in doc ? [{ doc: doc.id, line: doc.lines[heading].n }] : [] });
+    return value;
+  };
+
   const reading: Reading = { submission: null as never, business: null, sources, addresses: {}, discrepancies: [], instructions: [], unreadable: [] };
-  const fromScans = scans.flatMap((d, i) => fromScan(d, scanned[i], reading));
+  const fromScans = scans.reduce<Building[]>((list, d, i) => [...list, ...fromScan(d, scanned[i], reading, list.length)], []);
   // A letter that only mentions the building in the scan is not a second building.
-  const onPages = fromPages({ ...x, buildings: x.buildings.filter((b) => b.value || !fromScans.length) }, verifiedCell, rowOf, reading);
+  const onPages = fromPages({ ...x, buildings: x.buildings.filter((b) => b.value || !fromScans.length) }, verifiedCell, amount, rowOf, reading);
   const buildings = [...fromSheet(x, all, reading), ...onPages, ...fromScans];
   applyRemarks({ ...x, remarks: [...x.remarks, ...overlooked(x, all)] }, buildings, verified, reading, (y) => `the ${(all.find((d) => d.id === y.doc)?.name ?? "document").replace(/\.\w+$/, "").toLowerCase()}`,
     (y) => { const d = all.find((z) => z.id === y.doc); return (d && "lines" in d && d.lines.find((l) => l.n === y.line)?.text) || ""; });
@@ -214,21 +197,32 @@ export async function readSubmission(input: { received: string; email: { from: s
   const business = field("business", x.business, String);
   reading.business = isUnknown(business) ? null : business;
   for (const d of docs) if (d.kind === "unreadable") reading.unreadable.push({ name: d.name, reason: d.reason });
+  for (const d of docs) if (d.kind === "text" && d.pictures.length) reading.unreadable.push({ name: `Page ${d.pictures.join(", ")} of ${d.name}`, reason: "It is a picture inside a document that is otherwise text." });
+  // "No claims" is only a fact when a line of a document we could read says so.
+  const proof = x.claims.proof ? lineAt(x.claims.proof)?.source : undefined;
+  const proven = proof !== undefined && proof.doc !== "email" && all.some((d) => d.id === proof.doc && "lines" in d && d.lines.some((l) => CLAIMS.test(l.text)));
+  const hidden = docs.filter((d) => (d.kind === "unreadable" && CLAIMS.test(d.name)) || (d.kind === "text" && d.pictures.length > 0 && CLAIMS.test(d.name))
+    || (d.kind === "scan" && (CLAIMS.test(d.name) || isClaimsScan(scanned[scans.indexOf(d)]))));
+  if (hidden.length) reading.discrepancies.push({ about: "Claims", text: `Iris can't read the claims in ${hidden.map((d) => d.name).join(" or ")}, so it asks for a clear copy instead of assuming there were none.`, sources: [] });
   reading.instructions = x.instructions.flatMap((ref) => { const l = lineAt(ref); return l ? [l.source] : []; });
+  const yearly = (id: "revenue" | "payroll", f: z.infer<typeof found>) => {
+    const value = field(id, f, toNumber);
+    return isUnknown(value) ? value : amount(sources[id], f!.raw);
+  };
   reading.submission = {
     received, buildings,
     insured: field("insured", x.insured, String),
     startDate: field("startDate", x.startDate, toDay),
-    revenue: field("revenue", x.revenue, toNumber),
-    payroll: field("payroll", x.payroll, toNumber),
+    revenue: yearly("revenue", x.revenue),
+    payroll: yearly("payroll", x.payroll),
     industry: x.industry === "unclear" ? { unknown: "uncertain" } : x.industry === "none of these" ? "accepted" : x.industry,
-    claims: !x.claims.historyAttached ? MISSING : x.claims.rows.map((r, i): Claim => {
+    claims: !x.claims.historyAttached || hidden.length || (!x.claims.rows.length && !proven) ? MISSING : x.claims.rows.map((r, i): Claim => {
       const date = verified(r.date, r.at);
       const paid = verified(r.paid, r.at);
       if (date) sources[`claims.claim${i + 1}.date`] = date;
       if (paid) sources[`claims.claim${i + 1}.paid`] = paid;
       const cause = r.cause && verified(r.cause, r.at) ? r.cause.trim() : undefined;
-      return { id: `claim${i + 1}`, ...(cause ? { cause } : {}), date: (date && toDay(r.date)) || { unknown: "uncertain" }, paid: (paid ? toNumber(r.paid) : null) ?? { unknown: "uncertain" } };
+      return { id: `claim${i + 1}`, ...(cause ? { cause } : {}), date: (date && toDay(r.date)) || { unknown: "uncertain" }, paid: amount(paid, r.paid) };
     }),
   };
   return reading;
@@ -236,7 +230,8 @@ export async function readSubmission(input: { received: string; email: { from: s
 
 async function extract(docs: ReadDoc[], trace: Trace): Promise<Extraction> {
   const shared = { purpose: "Read documents", instructions: INSTRUCTIONS, trace, messages: [{ role: "user" as const, content: docs.map(forModel).join("\n\n") }] };
-  const sheets = docs.filter((d) => d.kind === "sheet");
+  // A claims history can be a spreadsheet too, and must not be copied as if it listed buildings.
+  const sheets = docs.filter((d): d is Extract<ReadDoc, { kind: "sheet" }> => d.kind === "sheet" && !(CLAIMS.test(d.name) && !/schedule|location|sov/i.test(d.name)));
   if (!sheets.length) return { ...(await ask({ ...shared, schema: WithPages })), schedule: null };
   const x = await ask({ ...shared, schema: WithSheet, reject: ({ schedule }) => {
     const doc = named(sheets, schedule.document);
@@ -262,34 +257,37 @@ function fromSheet(x: Extraction, docs: ReadDoc[], reading: Reading): Building[]
   const amounts = [...doc.cells].filter(([n]) => n > s.headerLine).map(([, row]) => toNumber((c.value && row[c.value.toUpperCase()]) || "") ?? 0);
   // No heading says so, but not one building is worth even $25,000: it may well be thousands.
   const doubtful = unit === 1 && Math.max(0, ...amounts) > 0 && Math.max(...amounts) < 25_000;
-  const toValue = (raw: string) => { const n = toNumber(raw); return n === null ? null : n * unit; };
+  const toValue = (raw: string) => inUnits(raw, unit);
   const doubt = (v: Maybe<number>): Maybe<number> => (doubtful && !isUnknown(v) ? { unknown: "uncertain", readings: [v, v * 1000], evidence: `${doc.name}, whose values may be in thousands` } : v);
+  const text = (row: Record<string, string>, column: string | null) => (column ? (row[column.toUpperCase()] ?? "") : "");
+  /** A location can be called "Total Wine". A total has no address, state or year of its own. */
+  const isTotal = (row: Record<string, string>) => /^((grand|sub)[\s-]?)?total/i.test(Object.values(row)[0]) && ![c.address, c.state, c.built, c.roofYear].some((column) => column && row[column.toUpperCase()] && row[column.toUpperCase()] !== Object.values(row)[0]);
   const out: Building[] = [];
   for (const [n, row] of doc.cells) {
     if (n <= s.headerLine) continue;
-    const text = (column: string | null) => (column ? (row[column.toUpperCase()] ?? "") : "");
-    const label = text(c.name) || text(c.address);
-    if (/^(grand )?total\b/i.test(Object.values(row)[0])) break; // everything after the total is notes
-    if (!label || (c.value && !text(c.value) && Object.keys(row).length < 3)) continue; // a heading or a comment, not a location
+    const label = text(row, c.name) || text(row, c.address);
+    if (isTotal(row)) { if (/^sub/i.test(Object.values(row)[0])) continue; break; } // everything after the total is notes
+    if (!label || (c.value && !text(row, c.value) && Object.keys(row).length < 3)) continue; // a heading or a comment, not a location
     const id = `b${out.length + 1}`;
     const get = <V,>(key: keyof Building, column: string | null, parse: (raw: string) => V | null): Maybe<V> => {
       if (column) reading.sources[`buildings.${id}.${key}`] = { doc: doc.id, line: n, column: column.toUpperCase() };
-      const raw = text(column);
+      const raw = text(row, column);
       return raw ? (parse(raw) ?? { unknown: "uncertain" }) : MISSING;
     };
-    reading.addresses[id] = [text(c.address), text(c.state)].filter(Boolean).join(", ");
-    const place = [text(c.address), text(c.name)].map(toState).find(Boolean);
+    reading.addresses[id] = [text(row, c.address), text(row, c.state)].filter(Boolean).join(", ");
+    const place = [text(row, c.address), text(row, c.name)].map(stateIn).find(Boolean);
+    const built = get("built", c.built, toYear);
     out.push({
-      id, name: label, state: c.state ? get("state", c.state, String) : (place ?? MISSING),
-      value: doubt(get("value", c.value, toValue)), built: get("built", c.built, toYear), roofYear: get("roofYear", c.roofYear, toYear), area: get("area", c.area, toNumber),
-      sprinklers: get("sprinklers", c.sprinklers, toYes), rewired: get("rewired", c.rewired, toRewired),
-      warehouse: uses.has(flat(text(c.use) || label)),
+      id, name: label, state: c.state ? get("state", c.state, toState) : (place ?? MISSING),
+      value: doubt(get("value", c.value, toValue)), built, roofYear: get("roofYear", c.roofYear, toYear), area: get("area", c.area, toNumber),
+      sprinklers: get("sprinklers", c.sprinklers, toYes), rewired: get("rewired", c.rewired, (raw) => toRewired(raw, built)),
+      warehouse: uses.has(flat(text(row, c.use) || label)),
     });
-    if (!c.state && place) reading.sources[`buildings.${id}.state`] = { doc: doc.id, line: n, column: (toState(text(c.address)) ? c.address : c.name) ?? undefined };
+    if (!c.state && place) reading.sources[`buildings.${id}.state`] = { doc: doc.id, line: n, column: (stateIn(text(row, c.address)) ? c.address : c.name) ?? undefined };
   }
   // If the sheet states a total, our copy has to add up to it.
   const sum = out.reduce((t, b) => t + (isUnknown(b.value) ? 0 : b.value), 0);
-  const total = [...doc.cells].find(([n, row]) => n > s.headerLine && Object.values(row).some((v) => /^(grand )?total/i.test(v)));
+  const total = [...doc.cells].find(([n, row]) => n > s.headerLine && !/^sub/i.test(Object.values(row)[0]) && isTotal(row));
   const stated = total && c.value ? toValue(total[1][c.value.toUpperCase()] ?? "") : null;
   if (unit > 1) reading.discrepancies.push({ about: "Units", text: `The schedule gives values in ${unit === 1000 ? "thousands" : "millions"} of dollars. Iris converted them.`, sources: c.value ? [{ doc: doc.id, line: s.headerLine, column: c.value.toUpperCase() }] : [] });
   if (total && stated !== null && stated !== sum && !doubtful) {
@@ -300,7 +298,7 @@ function fromSheet(x: Extraction, docs: ReadDoc[], reading: Reading): Building[]
   return out;
 }
 
-function fromPages(x: Extraction, verified: (raw: string, ref: string) => Source | null, rowOf: (name: string, ref: string) => string, reading: Reading): Building[] {
+function fromPages(x: Extraction, verified: (raw: string, ref: string) => Source | null, amount: (source: Source | null, raw: string) => Maybe<number>, rowOf: (name: string, ref: string) => string, reading: Reading): Building[] {
   if (x.schedule) return [];
   return x.buildings.map((b, i) => {
     const id = `p${i + 1}`;
@@ -312,26 +310,34 @@ function fromPages(x: Extraction, verified: (raw: string, ref: string) => Source
       return (source ? parse(raw) : null) ?? { unknown: "uncertain" };
     };
     reading.addresses[id] = b.address ?? "";
+    const built = get("built", b.built, toYear);
+    const value = get("value", b.value, toNumber);
     return {
-      id, name: b.name, state: get("state", b.address, toState), value: get("value", b.value, toNumber), built: get("built", b.built, toYear), roofYear: get("roofYear", b.roofYear, toYear),
-      area: get("area", b.area, toNumber), sprinklers: get("sprinklers", b.sprinklers, toYes), rewired: get("rewired", b.rewired, toRewired), warehouse: b.isWarehouse,
+      id, name: b.name, state: get("state", b.address, stateIn), value: isUnknown(value) ? value : amount(reading.sources[`buildings.${id}.value`], b.value!), built, roofYear: get("roofYear", b.roofYear, toYear),
+      area: get("area", b.area, toNumber), sprinklers: get("sprinklers", b.sprinklers, toYes), rewired: get("rewired", b.rewired, (raw) => toRewired(raw, built)), warehouse: b.isWarehouse,
     };
   });
 }
 
 type ScanRead = Awaited<ReturnType<typeof readScan>>;
 
-/** Combines two separate reads of a scan. Only what both agree on counts as read. */
-function fromScan(doc: ReadDoc, { first, second }: ScanRead, reading: Reading): Building[] {
+const CLAIMS = /\b(claims?|loss(es)?)\b/i;
+/** A scan that lists claims and no buildings is a claims history, whatever its file is called. */
+const isClaimsScan = ({ first, second }: ScanRead) => [first, second].some((r) => r && !r.buildings.length && r.lines.some((l) => CLAIMS.test(l)));
+
+/** Combines two separate reads of a scan. Only what both agree on counts as read. `from` is how many buildings earlier scans held. */
+function fromScan(doc: ReadDoc, { first, second }: ScanRead, reading: Reading, from: number): Building[] {
   if (!first && !second) {
     reading.unreadable.push({ name: doc.name, reason: "The scan could not be read." });
     return [];
   }
-  const a = (first ?? second)!.buildings;
-  const b = first && second ? second.buildings : null;
+  // The longer list, so a location only one of them saw is held for a person instead of lost.
+  const [longer, shorter] = [first, second].map((r) => r?.buildings ?? null).toSorted((p, q) => (q?.length ?? -1) - (p?.length ?? -1));
+  const a = longer!;
+  const b = shorter;
   if (b && a.length !== b.length) reading.discrepancies.push({ about: doc.name, text: `Two readings of this scan found a different number of locations: ${a.length} and ${b.length}.`, sources: [] });
   return a.map(({ valueBox, ...one }, i) => {
-    const id = `s${i + 1}`;
+    const id = `s${from + i + 1}`;
     const [top, left, bottom, right] = (valueBox?.length === 4 ? valueBox : [0, 0, 0, 0]).map((n) => Math.min(100, Math.max(0, n / 10)));
     const two = b?.[i];
     const evidence = `two separate readings of ${doc.name}`;
@@ -346,10 +352,11 @@ function fromScan(doc: ReadDoc, { first, second }: ScanRead, reading: Reading): 
       return seen.length === 2 ? { unknown: "uncertain", readings: seen, evidence } : { unknown: "uncertain" };
     };
     const value = get("value", toNumber);
+    const built = get("built", toYear);
     reading.addresses[id] = one.address ?? "";
     return {
-      id, name: one.name, state: get("address", toState), built: get("built", toYear), roofYear: get("roofYear", toYear), area: get("area", toNumber),
-      sprinklers: get("sprinklers", toYes), rewired: one.rewired ? get("rewired", toYes) : MISSING, warehouse: one.isWarehouse,
+      id, name: one.name, state: get("address", stateIn), built, roofYear: get("roofYear", toYear), area: get("area", toNumber),
+      sprinklers: get("sprinklers", toYes), rewired: one.rewired ? get("rewired", (raw) => toRewired(raw, built)) : MISSING, warehouse: one.isWarehouse,
       // On a scan a mark can pass for a digit, and a wrong first digit changes everything.
       // So we also test the amount with a 1 in front and let the gap test decide if anyone needs to look.
       value: isUnknown(value) ? value : { unknown: "uncertain", readings: [value, Number(`1${value}`)], evidence: `${doc.name}, where a mark could hide or look like a first digit` },

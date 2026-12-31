@@ -12,6 +12,7 @@ import { mailDoc, readDocuments, type Attachment } from "./documents";
 import { numbers } from "./helpers";
 import { ask, SECOND, type Trace } from "./models";
 import { allFacts, toRef, valueLabel as say } from "./present";
+import { amountsIn, flat } from "./parse";
 import { settleFact } from "./settle";
 
 /* Answers a person's question about one file. The model sees only that file, as
@@ -23,7 +24,7 @@ const STATUS: Record<CaseStatus, string> = {
   working: "Iris is still reading it.", failed: "Reading failed, so someone has to try again.", blocked: "On hold until an assistant settles an open detail.",
   waiting_broker: "On hold until the broker replies.", ready: "Ready for that person to decide.", decided: "Decided.",
 };
-type Material = { text: string; places: Map<string, AnswerSource> };
+type Material = { text: string; places: Map<string, AnswerSource>; /** How many there are of what people count. */ counts?: { claims: number | null; buildings: number } };
 
 /** Everything known about the file, each part with an id the answer can point at. */
 export async function material(file: Case, files: Attachment[], thread: Message[], events: CaseEvent[]): Promise<Material> {
@@ -61,10 +62,11 @@ The guide itself: ${JSON.stringify(CURRENT_RULES)}`);
 
   places.set("emails", { tab: "emails", label: "Emails" });
   const later = thread.filter((m) => m !== first);
-  parts.push(`## [emails] Emails after the first one\n${later.map((m) => `${m.sender} to ${m.recipient}: ${m.subject}\n${m.body}`).join("\n---\n") || "none"}${d.draft ? `\nDraft waiting for an assistant to approve, not sent:\n${d.draft.body}` : ""}`);
+  parts.push(`## [emails] Emails after the first one\n${later.map((m) => `${m.sender} to ${m.recipient}: ${m.subject}\n${m.body}`.replace(/^/gm, "> ")).join("\n\n") || "none"}${d.draft ? `\nDraft waiting for an assistant to approve, not sent:\n${d.draft.body}` : ""}`);
   places.set("record", { tab: "record", label: "Record" });
   parts.push(`## [record] What has happened\n${person ? `Assigned to ${person.name}, ${person.title}` : "Not assigned yet"}. ${STATUS[file.status]}${file.decision ? ` Decided to ${file.decision.action} by ${file.decision.by}: ${file.decision.reason}` : " No decision yet."}\n${events.map((e) => `${e.actor}: ${e.title}${e.detail ? `. ${e.detail}` : ""}`).join("\n")}`);
-  return { text: parts.join("\n\n"), places };
+  const s = d.submission;
+  return { text: parts.join("\n\n"), places, counts: s ? { claims: isUnknown(s.claims) ? null : s.claims.length, buildings: s.buildings.length } : undefined };
 }
 
 const FIELD: Record<string, string> = { state: "state", value: "insured value", built: "build year", roofYear: "roof year", area: "area", warehouse: "warehouse", sprinklers: "sprinklers", rewired: "rewired", startDate: "start date", industry: "industry", revenue: "revenue", payroll: "payroll", paid: "amount paid", date: "date" };
@@ -91,7 +93,8 @@ export function whatIf(s: Submission, changes: { field: string; value: string }[
     const [group, id, key = group] = field.split(".");
     const name = group === "buildings" ? s.buildings.find((b) => b.id === id)?.name : group === "claims" ? "Claim" : null;
     const next: Submission | null = copy && settleFact(copy, field, value);
-    const parsed = next && (group === "buildings" ? next.buildings.find((b) => b.id === id)?.[key as "value"] : group === "claims" || isUnknown(next) ? value : next[key as "revenue"]);
+    const parsed = next && (group === "buildings" ? next.buildings.find((b) => b.id === id)?.[key as "value"]
+      : group === "claims" ? (isUnknown(next.claims) ? null : next.claims.find((c) => c.id === id)?.[key as "paid"]) : next[key as "revenue"]);
     const words = `${FIELD[key] ?? "that detail"} ${parsed === null || parsed === undefined || isUnknown(parsed) ? value : say(key, parsed)}`;
     said.push(name && s.buildings.length + Number(group === "claims") > 1 ? `${name}, ${words}` : words.charAt(0).toUpperCase() + words.slice(1));
     copy = next;
@@ -123,7 +126,7 @@ type Reply = z.infer<typeof Reply>;
 /** Writes raw figures and dates the way people read them. */
 const cell = (text: string, column: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(text) ? day(text)
-  : /^\d+$/.test(text) && /value|paid|revenue|payroll|amount|cost|reserve/i.test(column) ? `$${Number(text).toLocaleString("en-US")}`
+  : /^\d+$/.test(text) && /value|paid|revenue|payroll|amount|cost|reserve/i.test(column) && !/year|date/i.test(column) ? `$${Number(text).toLocaleString("en-US")}`
   : /^\d{5,}$/.test(text) ? Number(text).toLocaleString("en-US") : text;
 
 /** Turns what the model laid out into something to draw, adding up rows that share a label. */
@@ -146,11 +149,42 @@ export function viewFrom({ kind, title, unit, columns, rows }: Reply["view"], qu
   return { kind, title: tidy(title), money: unit === "money", items: kind === "bars" ? items.toSorted((a, b) => b.value - a.value) : items };
 }
 
+/** A row of a chart whose amount is printed beside another row's label, and never beside its own. */
+function mismatched(rows: string[][], text: string): string | null {
+  const lines = text.split("\n").map((l) => ({ words: flat(l), figures: new Set(numbers(l)) }));
+  const where = (label: string) => lines.filter((l) => flat(label).length > 3 && l.words.includes(flat(label)));
+  const beside = (label: string, amount: string) => where(label).some((l) => numbers(amount).every((n) => l.figures.has(n)));
+  const wrong = rows.find(([label, amount]) => numbers(amount).some((n) => n.length > 2) && where(label).length > 0 && !beside(label, amount) && rows.some(([other]) => other !== label && beside(other, amount)));
+  return wrong ? wrong[0] : null;
+}
+
+const COUNT = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+/** Figures too short for the check above, but with something beside them that says what they mean: "$45M", "97%", "12 claims". */
+function loose(answer: string, m: Material, question: string, drawn: number[]): string | null {
+  const known = [...amountsIn(m.text), ...amountsIn(question)].flatMap((a) => a.value ?? []).concat(drawn);
+  const total = drawn.reduce((t, n) => t + n, 0);
+  for (const [said, digits] of answer.matchAll(/\$\s?(\d[\d,.]*\d|\d)(?:\s?[a-z]+)?/gi)) {
+    const { value } = amountsIn(said)[0];
+    // "$9.6M" may stand for $9,600,000, and for $9,612,000 too.
+    const step = value === null ? 0 : value / Number(digits.replace(/,/g, "") || 1) / 10 ** (digits.split(".")[1]?.length ?? 0);
+    if (value !== null && value > 0 && ![...known, total].some((k) => Math.abs(k - value) <= (step > 1 ? step / 2 : 0))) return said.trim();
+  }
+  for (const [said, n] of answer.matchAll(/(\d+(?:\.\d+)?)\s?(?:%|percent)/gi)) if (!new RegExp(`\\b${n.replace(".", "\\.")}\\s?(%|percent)`, "i").test(`${m.text}\n${question}`)) return said;
+  for (const [said, n, what] of answer.matchAll(new RegExp(`\\b(\\d{1,2}|${COUNT.join("|")})\\s+(?:[a-z]+\\s+)?(claims|locations|buildings)\\b`, "gi"))) {
+    const count = /\d/.test(n) ? Number(n) : COUNT.indexOf(n.toLowerCase());
+    const most = what.toLowerCase() === "claims" ? m.counts?.claims : m.counts?.buildings;
+    // The guide's own limit, "five or more claims", may always be repeated.
+    if (count > Math.max(most ?? Infinity, what.toLowerCase() === "claims" ? CURRENT_RULES.claims.declineCount : 0)) return said;
+  }
+  return null;
+}
+
 /** Drops ids that slipped into the text, and says what is wrong with an answer that can't be trusted. */
 export const tidy = (text: string) => text.replace(/\s*[[(](?:(?:[DF]\d+(?:\.\d+)?|rules|emails|record)(?:,\s*)?)+[\])]/g, "").replace(/\*\*/g, "").trim();
 export function problemWith(x: Pick<Reply, "answer" | "found" | "sources"> & { view?: Reply["view"] }, m: Material, question: string, tested = ""): string | null {
   if (!tidy(x.answer)) return "The answer is empty";
   if (x.found && !tested && !x.sources.some((s) => m.places.has(s))) return "An answer needs a real source";
+  if (!x.found && !/\b(not?|nothing|none|never|only|can't|cannot|without|person|people)\b|n't\b/i.test(x.answer)) return "found is false, so the answer must say what the file doesn't tell";
   const view = x.view && viewFrom(x.view, question);
   if (x.view && x.view.kind !== "none" && !view) return "The table or chart is malformed";
   const known = new Set([...numbers(m.text), ...numbers(question), ...numbers(tested)]);
@@ -158,8 +192,11 @@ export function problemWith(x: Pick<Reply, "answer" | "found" | "sources"> & { v
   const drawn = view && x.view ? odd([x.view.title, ...x.view.columns, ...x.view.rows.flat()].join(" ; ")) : undefined;
   // Totals that code added up may be repeated in the sentence.
   if (view && view.kind !== "table") for (const n of [...view.items.map((i) => i.value), view.items.reduce((t, i) => t + i.value, 0)]) known.add(String(n));
+  const swapped = view && x.view && view.kind !== "table" ? mismatched(x.view.rows, m.text) : null;
+  if (swapped) return `${swapped} has an amount that belongs to something else in the file`;
+  const short = tested ? null : loose(tidy(x.answer), m, question, view && view.kind !== "table" ? view.items.map((i) => i.value) : []);
   const bad = drawn ?? odd(x.answer);
-  return bad ? `${bad} is not printed in the file. If you added figures up, give each one its own row with the same label instead` : null;
+  return bad ? `${bad} is not printed in the file. If you added figures up, give each one its own row with the same label instead` : short ? `${short} doesn't match the file` : null;
 }
 
 export async function answerQuestion(s: Submission, m: Material, question: string, before: Pick<Turn, "question" | "answer">[], trace: Trace): Promise<Omit<Turn, "id" | "question">> {
