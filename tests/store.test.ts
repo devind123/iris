@@ -89,6 +89,7 @@ describe("store", () => {
   });
   it("moves a referral to the next person, who then decides", async () => {
     await store.decide(ws, DELMAR, "underwriter", "refer", "Second opinion");
+    expect((await store.getCase(ws, DELMAR))!.data.referredTo).toBe("senior"); // so later facts can't undo it
     await expect(store.decide(ws, DELMAR, "underwriter", "quote", "Back")).rejects.toThrow("senior underwriter");
     await store.decide(ws, DELMAR, "senior", "quote", "Agreed");
     expect((await store.getCase(ws, DELMAR))?.status).toBe("decided");

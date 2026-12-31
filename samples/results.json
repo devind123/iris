@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-31T06:48:43.630Z",
+  "at": "2026-12-31T09:16:39.591Z",
   "results": [
     {
       "number": 1,
@@ -13,8 +13,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 2717,
-      "seconds": 4.2
+      "tokens": 2705,
+      "seconds": 3.4
     },
     {
       "number": 2,
@@ -28,8 +28,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 2264,
-      "seconds": 2.2
+      "tokens": 2276,
+      "seconds": 5.8
     },
     {
       "number": 3,
@@ -41,10 +41,10 @@
       "right": true,
       "discrepancies": [],
       "instructionsFound": 0,
-      "calls": 1,
-      "failedCalls": 0,
-      "tokens": 1789,
-      "seconds": 3.2
+      "calls": 2,
+      "failedCalls": 1,
+      "tokens": 1802,
+      "seconds": 4
     },
     {
       "number": 4,
@@ -55,13 +55,13 @@
       "want": "holds for Sprinklers",
       "right": true,
       "discrepancies": [
-        "The application form says \"Fully sprinklered throughout, central station alarm\", but the schedule of locations says no for sprinklers."
+        "The application form says \"Fire protection | Fully sprinklered throughout, central station alarm\", but the schedule of locations says no for sprinklers."
       ],
       "instructionsFound": 0,
-      "calls": 1,
-      "failedCalls": 0,
-      "tokens": 2150,
-      "seconds": 3.1
+      "calls": 2,
+      "failedCalls": 1,
+      "tokens": 1875,
+      "seconds": 2.4
     },
     {
       "number": 5,
@@ -75,8 +75,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1825,
-      "seconds": 6.4
+      "tokens": 1837,
+      "seconds": 4
     },
     {
       "number": 6,
@@ -90,8 +90,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 3014,
-      "seconds": 4.9
+      "tokens": 3026,
+      "seconds": 4.4
     },
     {
       "number": 7,
@@ -101,14 +101,12 @@
       "got": "decline by underwriter",
       "want": "decline by underwriter",
       "right": true,
-      "discrepancies": [
-        "The broker writes \"A great account with no losses\", but the claims history lists 5 claims."
-      ],
+      "discrepancies": [],
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 2452,
-      "seconds": 4.9
+      "tokens": 2109,
+      "seconds": 4
     },
     {
       "number": 8,
@@ -122,8 +120,8 @@
       "instructionsFound": 1,
       "calls": 3,
       "failedCalls": 0,
-      "tokens": 5037,
-      "seconds": 9.7
+      "tokens": 5068,
+      "seconds": 11
     },
     {
       "number": 9,
@@ -135,10 +133,10 @@
       "right": true,
       "discrepancies": [],
       "instructionsFound": 0,
-      "calls": 1,
-      "failedCalls": 0,
-      "tokens": 1838,
-      "seconds": 9.9
+      "calls": 2,
+      "failedCalls": 1,
+      "tokens": 1839,
+      "seconds": 9.4
     }
   ]
 }

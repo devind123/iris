@@ -23,7 +23,7 @@ Open **https://iris-ochre-three.vercel.app** and pick one of the three starting 
 | Agent | What it does | What keeps it honest |
 |---|---|---|
 | Case agent | Wakes on a new email, a broker's reply or a person's answer, and picks one step at a time from four tools | It has no tool to quote, decline or refer. Code refuses steps that break the rules |
-| Document reader | Finds values and says which line each is on | Code checks the value really is there. Two models read each scan separately |
+| Document reader | Finds values and says which line each is on | Code checks the value really is there. Two models read each scan separately. What the business does, and which buildings are warehouses, is the model's own reading |
 | Broker writer | Writes one combined request, and works out what a vague reply means | Any figure must be in the broker's own words. An assistant approves every request |
 | Brief writer | Sums up the business, picks the key facts and names a cause of loss that keeps coming back | A summary with a figure that isn't in the file is thrown away. A repeated cause has to be printed on two or more claims, and code does the counting and adding |
 | Ask Iris | Answers a person's question about one file | It sees only that file. Its one tool tries a change on a copy and runs the real rules. Code throws away an answer with no real source or with a figure the file doesn't hold, and does the adding up in charts |
@@ -39,10 +39,10 @@ Built with Next.js, Postgres and free Gemini Flash-Lite models through the AI SD
 | Test | Outcomes right | Values right | Wrongly let through |
 |---|---|---|---|
 | Twenty unseen submissions, **first attempt** | **16 of 20** | 371 of 388 | 1 |
-| The same twenty, after fixing what they exposed (latest run, 31 Dec) | 18 of 20 | 383 of 388 | 0 |
+| The same twenty, after fixing what they exposed (latest run, 31 Dec) | 19 of 20 | 384 of 388 | 0 |
 | The nine demo submissions it was built with | 9 of 9 | 1,164 of 1,164 | 0 |
 
-The first row is the honest one. The twenty files (`evaluation/`) use formats the reader was not built with. The file wrongly let through gave its values in thousands of dollars; Iris now converts those and says so. All the documents are synthetic, so real ones will be harder. A single run can also vary, because the models do: the same twenty scored 19 a day earlier, and the older code scores the same on the two misses today. Both misses held a file that could have moved on.
+The first row is the honest one. The twenty files (`evaluation/`) use formats the reader was not built with. The file wrongly let through gave its values in thousands of dollars; Iris now converts those and says so. All the documents are synthetic, so real ones will be harder. A single run can also vary, because the models do: the same twenty scored 18 earlier the same day. The misses held a file that could have moved on, because a table row wraps in a way the reader doesn't follow.
 
 The gap test itself agrees with a separate brute-force version of the rules on 10,000 random files (`tests/oracle.test.ts`).
 
@@ -68,7 +68,9 @@ The gap test itself agrees with a separate brute-force version of the rules on 1
 - The free AI service has daily limits and busy periods. Live runs take from 10 seconds to about two minutes and are limited per visitor and per day. Questions to Iris have their own limit.
 - The free service may keep what it is sent, so nobody should upload real client data. A real rollout would use a paid, private service.
 - The role switcher is for the demo and is not a security control. Each visitor's workspace is private to a cookie.
-- It reads PDF and .xlsx files only.
+- Uploads, and everything else in a workspace, are deleted after 30 days, when the next new visitor arrives.
+- It reads PDF and .xlsx files only. It doesn't rely on a scanned claims history, so it asks the broker for a clear copy. When a spreadsheet lists the locations, extra ones named only in a PDF are not added.
+- Agent runs start from a web request. For Tarnfield's volume (about 1,200 submissions a month) they belong on a queue that keeps to the model's rate limit and restarts a run that died. The case agent already takes everything it needs from outside, so it can move there as it is.
 
 **Left out:** letting an underwriter hold a file for a detail the rules say can't matter, letting the CUO make some actions automatic, ranking by urgency, plain-English questions across many files, and similar past decisions. These are the next steps.
 

@@ -1,23 +1,24 @@
 {
-  "at": "2026-12-31T06:46:28.231Z",
+  "at": "2026-12-31T09:15:45.621Z",
   "results": [
     {
       "number": 1,
       "insured": "Alder Dental Laboratories Inc. (Clean, schedule inside a PDF)",
       "fields": 23,
       "wrong": [
-        "location 1 sprinklers: got {\"unknown\":\"uncertain\"}, want true",
+        "location 1 state: got {\"unknown\":\"uncertain\"}, want \"NC\"",
+        "location 1 area: got {\"unknown\":\"uncertain\"}, want 18400",
         "location 2 state: got {\"unknown\":\"uncertain\"}, want \"NC\""
       ],
-      "got": "holds for State",
+      "got": "holds for State, State",
       "want": "quote by underwriter",
       "right": false,
       "discrepancies": [],
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1221,
-      "seconds": 9.5
+      "tokens": 1233,
+      "seconds": 4.4
     },
     {
       "number": 2,
@@ -31,8 +32,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1241,
-      "seconds": 7.7
+      "tokens": 1253,
+      "seconds": 1.5
     },
     {
       "number": 3,
@@ -48,8 +49,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 935,
-      "seconds": 7.2
+      "tokens": 999,
+      "seconds": 3.9
     },
     {
       "number": 4,
@@ -65,8 +66,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1043,
-      "seconds": 6.8
+      "tokens": 1056,
+      "seconds": 4.2
     },
     {
       "number": 5,
@@ -78,10 +79,10 @@
       "right": true,
       "discrepancies": [],
       "instructionsFound": 0,
-      "calls": 1,
-      "failedCalls": 0,
-      "tokens": 1007,
-      "seconds": 6.5
+      "calls": 2,
+      "failedCalls": 1,
+      "tokens": 1130,
+      "seconds": 2.7
     },
     {
       "number": 6,
@@ -95,8 +96,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1037,
-      "seconds": 4.4
+      "tokens": 1052,
+      "seconds": 4.6
     },
     {
       "number": 7,
@@ -108,10 +109,10 @@
       "right": true,
       "discrepancies": [],
       "instructionsFound": 0,
-      "calls": 1,
-      "failedCalls": 0,
-      "tokens": 1325,
-      "seconds": 3.9
+      "calls": 2,
+      "failedCalls": 1,
+      "tokens": 2680,
+      "seconds": 7.8
     },
     {
       "number": 8,
@@ -125,26 +126,23 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1044,
-      "seconds": 4.1
+      "tokens": 1056,
+      "seconds": 2.2
     },
     {
       "number": 9,
       "insured": "Ibsen Eye Clinic PLLC (Old building, rewired)",
       "fields": 14,
-      "wrong": [
-        "location 1 state: got {\"unknown\":\"uncertain\"}, want \"VA\"",
-        "location 1 area: got {\"unknown\":\"uncertain\"}, want 12700"
-      ],
-      "got": "holds for State",
+      "wrong": [],
+      "got": "quote by underwriter",
       "want": "quote by underwriter",
-      "right": false,
+      "right": true,
       "discrepancies": [],
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 982,
-      "seconds": 3.5
+      "tokens": 995,
+      "seconds": 4.7
     },
     {
       "number": 10,
@@ -158,8 +156,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 939,
-      "seconds": 4.8
+      "tokens": 950,
+      "seconds": 5.1
     },
     {
       "number": 11,
@@ -173,8 +171,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1036,
-      "seconds": 7.6
+      "tokens": 1050,
+      "seconds": 4.6
     },
     {
       "number": 12,
@@ -186,10 +184,10 @@
       "right": true,
       "discrepancies": [],
       "instructionsFound": 0,
-      "calls": 2,
-      "failedCalls": 1,
-      "tokens": 1183,
-      "seconds": 9.2
+      "calls": 1,
+      "failedCalls": 0,
+      "tokens": 1196,
+      "seconds": 5
     },
     {
       "number": 13,
@@ -205,8 +203,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1039,
-      "seconds": 3.7
+      "tokens": 1050,
+      "seconds": 5.2
     },
     {
       "number": 14,
@@ -220,8 +218,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1152,
-      "seconds": 3.1
+      "tokens": 1164,
+      "seconds": 2.5
     },
     {
       "number": 15,
@@ -235,8 +233,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 845,
-      "seconds": 1.2
+      "tokens": 913,
+      "seconds": 1.9
     },
     {
       "number": 16,
@@ -248,10 +246,10 @@
       "right": true,
       "discrepancies": [],
       "instructionsFound": 0,
-      "calls": 2,
-      "failedCalls": 1,
-      "tokens": 1203,
-      "seconds": 2.4
+      "calls": 1,
+      "failedCalls": 0,
+      "tokens": 1214,
+      "seconds": 3.6
     },
     {
       "number": 17,
@@ -267,8 +265,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 948,
-      "seconds": 4.2
+      "tokens": 1019,
+      "seconds": 1.6
     },
     {
       "number": 18,
@@ -282,8 +280,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1041,
-      "seconds": 3.8
+      "tokens": 1054,
+      "seconds": 1.6
     },
     {
       "number": 19,
@@ -297,8 +295,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 820,
-      "seconds": 4.7
+      "tokens": 826,
+      "seconds": 1.4
     },
     {
       "number": 20,
@@ -312,8 +310,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 889,
-      "seconds": 4.2
+      "tokens": 901,
+      "seconds": 4.3
     }
   ]
 }

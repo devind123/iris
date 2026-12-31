@@ -42,10 +42,10 @@ const Common = z.object({
   payroll: found.describe("Yearly payroll, wages or remuneration"),
   industry: z.enum([...CURRENT_RULES.excludedIndustries, "none of these", "unclear"]).describe("What the business itself does"),
   claims: z.object({
-    historyAttached: z.boolean().describe("True only if a claims or loss history document is attached, even one that lists no claims"),
+    historyAttached: z.boolean().describe("True only if there is a claims or loss history, as a document or as a section of a longer one, even if it lists no claims. A broker's own remark about past claims is not one"),
     issuer: found.describe("The insurance company that issued that document, from its letterhead or text. Null if it isn't named."),
-    rows: z.array(z.object({ date: z.string(), paid: z.string(), cause: z.string().nullable().describe("The cause or description, exactly as printed"), at })).describe("One per claim in that document, without the total row"),
-    proof: at.nullable().describe("The line that shows what that document says: its heading, a claim, or the words saying there were none. Null if you can't point to a line"),
+    rows: z.array(z.object({ date: z.string(), paid: z.string(), cause: z.string().nullable().describe("The cause or description, exactly as printed"), at })).describe("One per claim in that history, without the total row"),
+    proof: at.nullable().describe("The line that shows what that history says: its heading, a claim, or the words saying there were none. Null if you can't point to a line"),
   }),
   remarks: z.array(z.object({
     about: z.enum(["claims", "sprinklers", "built", "roofYear", "area", "value", "rewired"]),
