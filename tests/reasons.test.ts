@@ -51,6 +51,9 @@ it("shows every total an unresolved value allows", () => {
   const data = structuredClone(get("tolland-furniture").data);
   data.submission!.buildings[0].value = { unknown: "missing" };
   expect(valueLabel(data)).toBe("$1.3M plus an unknown value");
+  data.submission!.buildings = [];
+  data.tiv = 0;
+  expect(valueLabel(data)).toBe("Not known"); // nothing was read, which is not a value of $0
 });
 
 it("works out the numbers at the top from the cases", () => {

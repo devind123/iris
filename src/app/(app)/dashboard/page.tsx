@@ -27,7 +27,7 @@ export default async function DashboardPage() {
   return (
     <div className="relative isolate">
       <div className="glow absolute inset-x-0 top-0 -z-10 h-[340px]" aria-hidden="true" />
-      <div className="mx-auto max-w-[1360px] px-5 py-8 md:px-8 md:py-10 min-[1400px]:px-10">
+      <div className="mx-auto max-w-[1360px] px-5 py-8 md:px-8 md:py-10 min-[90rem]:px-10">
         <Follow on={cases.some((c) => c.status === "working")} />
         <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.025em]">Dashboard</h1>
         <Workspace cases={cases} times={times} />

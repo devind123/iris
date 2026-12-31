@@ -76,7 +76,7 @@ export function valueLabel(data: CaseData): string {
     if (!values) { open = true; continue; }
     totals = [...new Set(totals.flatMap((t) => values.map((v) => t + v)))];
   }
-  if (!data.submission?.buildings.length) return money(data.tiv);
+  if (!data.submission?.buildings.length) return data.tiv ? money(data.tiv) : "Not known";
   totals.sort((x, y) => x - y);
   const labels = [...new Set(totals.map(money))];
   const known = labels.length > 4 ? `${labels[0]} to ${labels.at(-1)}` : labels.join(" or ");

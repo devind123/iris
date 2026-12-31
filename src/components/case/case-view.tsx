@@ -8,7 +8,8 @@ import { RunTag } from "@/components/shell/run-tag";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tile } from "@/components/ui/tile";
 import { businessLook } from "@/lib/business-icon";
-import { day, money } from "@/lib/format";
+import { day } from "@/lib/format";
+import { valueLabel } from "@/lib/reasons";
 import { TABS, type Tab } from "@/lib/tabs";
 import type { Case, CaseEvent, Message, Role, SourceRef } from "@/lib/types";
 import { Brief } from "./brief";
@@ -65,9 +66,9 @@ export function CaseView({ file, role, next, initialTab, thread, events, stalled
           </div>
           <div className="flex items-center gap-3.5"><Tile {...businessLook(data.business)} className="size-11" /><h1 className="text-[28px] leading-tight font-semibold tracking-[-0.025em] text-balance">{data.insured}</h1></div>
           <ul className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[15px]">
-            {read ? <Meta icon={Shield} label="Insured value"><span className="font-medium tabular-nums">{money(data.tiv)}</span></Meta> : null}
+            {read ? <Meta icon={Shield} label="Insured value"><span className="font-medium tabular-nums">{valueLabel(data)}</span></Meta> : null}
             {read && data.startDate ? <Meta icon={CalendarDays} label="Cover starts">{day(data.startDate)}</Meta> : null}
-            {read ? <Meta icon={MapPin} label="Locations">{data.locations} {data.locations === 1 ? "location" : "locations"}{places ? `, ${places}` : ""}</Meta> : null}
+            {read && data.locations ? <Meta icon={MapPin} label="Locations">{data.locations} {data.locations === 1 ? "location" : "locations"}{places ? `, ${places}` : ""}</Meta> : null}
             {data.business ? <Meta icon={Building2} label="Business">{data.business}</Meta> : null}
             <Meta icon={Mail} label="Broker">{data.broker.firm}</Meta>
           </ul>

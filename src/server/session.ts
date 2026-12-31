@@ -9,7 +9,7 @@ import { createStore } from "./store";
 /** The visitor's workspace, role and data. proxy.ts guarantees the workspace cookie. */
 export const session = cache(async () => {
   const jar = await cookies();
-  const workspace = jar.get("iris_ws6")?.value;
+  const workspace = jar.get("iris_ws7")?.value;
   if (!workspace) throw new Error("Missing workspace cookie");
   const saved = jar.get("iris_role")?.value;
   const role: Role = isRole(saved) ? saved : "underwriter";
