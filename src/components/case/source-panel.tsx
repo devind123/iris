@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import * as motion from "motion/react-client";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { Slide } from "@/components/ui/slide";
 import { keysOf } from "@/lib/source";
 import type { Doc, SourceRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -34,7 +35,8 @@ export function SourcePanel({ caseId, documents, source, onSelect, open, onClose
         <div className="flex flex-1 flex-wrap gap-1" role="group" aria-label="Documents">
           {documents.map((d) => (
             <button key={d.id} type="button" title={d.name} aria-pressed={d.id === doc.id} onClick={() => onSelect({ doc: d.id, key: "", where: d.name })}
-              className={cn("rounded-md px-2.5 py-1.5 text-[13px] text-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-brand", d.id === doc.id && "bg-white text-ink shadow-[0_0_0_1px_var(--line)]")}>
+              className={cn("relative isolate cursor-pointer rounded-md px-2.5 py-1.5 text-[13px] text-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-brand", d.id === doc.id && "text-ink")}>
+              {d.id === doc.id ? <Slide id="doc-here" className="rounded-md bg-white shadow-[0_0_0_1px_var(--line)]" /> : null}
               {d.name.replace(/\.\w+$/, "")}
             </button>
           ))}

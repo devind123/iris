@@ -10,13 +10,13 @@ import type { CaseFile, ThreadItem } from "./case-view";
 
 export function Emails({ file, role, thread }: { file: CaseFile; role: Role; thread: ThreadItem[] }) {
   return (
-    <div className="stagger space-y-5 pb-16">
+    <div className="stagger space-y-7 pb-16">
       {thread.map((m) => (
-        <article key={m.id} className="rounded-xl border bg-white p-5">
+        <article key={m.id} className="border-t pt-6 first:border-t-0 first:pt-0">
           <header className="flex flex-wrap justify-between gap-x-4 text-sm text-soft"><span>{m.sender} to {m.recipient}</span><span className="figure">{m.at}</span></header>
-          <h2 className="mt-1">{m.subject}</h2>
+          <h2 className="mt-1 text-[17px] font-semibold tracking-[-0.015em]">{m.subject}</h2>
           <p className="mt-3 leading-relaxed whitespace-pre-line">{m.body}</p>
-          {m.link ? <p className="mt-4 border-t pt-4 text-sm text-soft"> <a href={m.link} target="_blank" className="text-brand underline underline-offset-4">Open it as the broker</a></p> : null}
+          {m.link ? <p className="mt-4 text-sm text-soft"> <a href={m.link} target="_blank" className="text-brand underline underline-offset-4">Open it as the broker</a></p> : null}
           {m.attachments.length ? <p className="mt-3 text-sm text-soft">Attached: {m.attachments.join(", ")}</p> : null}
         </article>
       ))}
@@ -39,10 +39,10 @@ function DraftCard({ id, draft, blocking, to, role }: { id: string; draft: Draft
   });
 
   return (
-    <form className="rounded-xl bg-white p-5 shadow-lift" onSubmit={(e) => { e.preventDefault(); send(); }}>
+    <form className="border-t pt-6 first:border-t-0 first:pt-0" onSubmit={(e) => { e.preventDefault(); send(); }}>
       <p className="flex items-center gap-2 text-sm text-person-ink"><span className="size-2 rounded-full bg-person" aria-hidden="true" />Draft, not sent. {blocking ? "The file waits for this answer." : "The file is not waiting for this answer."}</p>
       <p className="mt-3 text-sm text-soft">To {to}</p>
-      <label htmlFor={field}>{draft.subject}</label>
+      <label htmlFor={field} className="mt-0.5 block text-[17px] font-semibold tracking-[-0.015em]">{draft.subject}</label>
       <Textarea id={field} value={body} onChange={(e) => setBody(e.target.value)} readOnly={!mine} maxLength={5000} className="mt-3 min-h-60 bg-white text-base leading-relaxed" />
       {error ? <p role="alert" className="mt-2 text-sm text-destructive">{error}</p> : null}
       <div className="mt-4 flex flex-wrap items-center gap-3">

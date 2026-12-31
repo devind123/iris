@@ -27,7 +27,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="relative isolate">
-      <div className="glow absolute inset-x-0 top-0 -z-10 h-[340px]" aria-hidden="true" />
+      <div className="glow absolute inset-x-0 top-0 -z-10 h-[150px]" aria-hidden="true" />
       <div className="mx-auto max-w-[1360px] px-5 py-8 md:px-8 md:py-10 min-[90rem]:px-10">
         <Follow on={cases.some((c) => c.status === "working")} />
         <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.025em]">Dashboard</h1>
@@ -52,7 +52,7 @@ function Workspace({ cases, times }: { cases: Case[]; times: Times }) {
   const longest = Math.max(...files.map((f) => f.hours), 0.01);
 
   return (
-    <div className="stagger mt-7 space-y-3">
+    <div className="stagger mt-7 space-y-10">
       <Figures items={[
         { icon: Timer, hue: "cyan", name: "Time to decision", value: sum.medianDecision === null ? "None yet" : workingTime(sum.medianDecision), note: sum.decided ? `Median of ${sum.decided} decided` : "Starts with the first decision", about: `From arrival to a person's decision. ${HOURS}` },
         { icon: Hourglass, hue: "violet", name: "Oldest open file", value: sum.oldest ? workingTime(sum.oldestHours) : "None", note: sum.oldest?.data.insured ?? "Nothing is open", about: HOURS },
@@ -60,7 +60,7 @@ function Workspace({ cases, times }: { cases: Case[]; times: Times }) {
         { icon: BookOpenCheck, hue: "indigo", name: "Iris prepares a file in", value: reads.length ? seconds(Math.round(median(reads))) : "None yet", note: `Median of ${reads.length} real runs`, about: "How long the agents took to read the documents, test the gaps and write the brief." },
       ]} />
 
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
         <Card title="Open files, by who has them">
           <Bars unit="file" rows={[...holders].map(([name, list]) => ({ name, count: list.length, color: "var(--brand)" })).toSorted((a, b) => b.count - a.count)} />
         </Card>
@@ -72,19 +72,19 @@ function Workspace({ cases, times }: { cases: Case[]; times: Times }) {
         </Card>
       </div>
 
-      <section className="overflow-hidden rounded-xl bg-white shadow-lift">
-        <h2 className="flex items-center gap-1.5 px-5 pt-5 pb-4 text-[15px] leading-5 font-semibold tracking-[-0.01em]">Every file <About about="every file">{HOURS} Sample files are given their arrival time when you first open Iris.</About></h2>
+      <section className="border-t">
+        <h2 className="flex items-center gap-1.5 pt-5 pb-3 text-[15px] leading-5 font-semibold tracking-[-0.01em]">Every file <About about="every file">{HOURS} Sample files are given their arrival time when you first open Iris.</About></h2>
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Every file">
           <table className="w-full min-w-[760px] text-left text-sm tabular-nums">
-            <thead className="border-y bg-paper text-[13px] text-soft"><tr>{["Submission", "Now with", "Iris took", "First reply", "Working hours"].map((h) => <th key={h} className="h-10 px-5 font-normal">{h}</th>)}</tr></thead>
+            <thead className="border-b text-[13px] text-soft"><tr>{["Submission", "Now with", "Iris took", "First reply", "Working hours"].map((h) => <th key={h} className="h-10 pr-5 font-normal">{h}</th>)}</tr></thead>
             <tbody className="stagger">
               {files.map(({ file, row, hours, time }) => (
-                <tr key={file.id} className="border-b last:border-b-0 hover:bg-paper">
-                  <td className="h-12 px-5 font-medium"><Link href={`/cases/${file.id}?tab=record`} prefetch={false} className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">{file.data.insured}</Link></td>
-                  <td className="px-5">{file.decision ? <Tag tone={file.decision.action} icon={OUTCOME_ICON[file.decision.action]}>{row.title}</Tag> : row.title}</td>
-                  <td className="px-5">{time?.seconds ? seconds(time.seconds) : "Working"}</td>
-                  <td className="px-5">{time?.firstReply ? workingTime(workingHours(time.arrived, time.firstReply)) : <span className="text-soft">Not yet</span>}</td>
-                  <td className="w-[32%] px-5"><span className="flex items-center gap-3"><span className="h-2 flex-1 rounded-full bg-secondary" aria-hidden="true"><span className="grow-x block h-full rounded-full" style={{ width: `${(hours / longest) * 100}%`, background: file.decision ? "#a8a29e" : "var(--brand)" }} /></span><span className="w-[92px] shrink-0 text-right">{workingTime(hours)}</span></span></td>
+                <tr key={file.id} className="border-b transition-colors last:border-b-0 hover:bg-paper">
+                  <td className="h-12 pr-5 font-medium"><Link href={`/cases/${file.id}?tab=record`} prefetch={false} className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">{file.data.insured}</Link></td>
+                  <td className="pr-5">{file.decision ? <Tag tone={file.decision.action} icon={OUTCOME_ICON[file.decision.action]}>{row.title}</Tag> : row.title}</td>
+                  <td className="pr-5">{time?.seconds ? seconds(time.seconds) : "Working"}</td>
+                  <td className="pr-5">{time?.firstReply ? workingTime(workingHours(time.arrived, time.firstReply)) : <span className="text-soft">Not yet</span>}</td>
+                  <td className="w-[32%]"><span className="flex items-center gap-3"><span className="h-2 flex-1 rounded-full bg-secondary" aria-hidden="true"><span className="grow-x block h-full rounded-full" style={{ width: `${(hours / longest) * 100}%`, background: file.decision ? "#a8a29e" : "var(--brand)" }} /></span><span className="w-[92px] shrink-0 text-right">{workingTime(hours)}</span></span></td>
                 </tr>
               ))}
             </tbody>
@@ -114,8 +114,8 @@ function Month() {
   const day = (m: Timeline) => Math.min(LAST, Math.max(1, Math.ceil(total(m) / HOURS_PER_DAY)));
 
   return (
-    <section className="mt-14 space-y-3">
-      <header className="mb-5">
+    <section className="mt-20 space-y-10">
+      <header className="mb-6">
         <h2 className="flex flex-wrap items-center gap-2.5 text-[20px] leading-7 font-semibold tracking-[-0.02em]">A month at full volume <Tag icon={FlaskConical}>Simulated</Tag></h2>
         <p className="mt-1 text-sm text-soft">{SIMULATED.count} invented submissions. It shows the view, not a result.</p>
       </header>
@@ -125,7 +125,7 @@ function Month() {
         { icon: Reply, hue: "violet", name: "Decide after a reply", value: workingTime(median(afterReply)), note: tail(afterReply), about: "Median for files that were missing something, from the broker's answer to the decision." },
         { icon: CalendarCheck, hue: "emerald", name: "Decided the same day", value: `${Math.round((decisions.filter((h) => h <= HOURS_PER_DAY).length / decisions.length) * 100)}%`, note: "Of complete files", about: "Decided within eight working hours of arriving. This is Tarnfield's goal for complete files." },
       ]} />
-      <Reveal className="grid gap-3 lg:grid-cols-2">
+      <Reveal className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
         <Card title="Where a file waits (simulated)" about="Average working hours per file.">
           <Split say={workingTime} groups={["Complete files", "Missing something"]} parts={[
             { name: "Iris", color: "#4547e8", values: average((m) => workingHours(m.arrived, m.prepared)) },

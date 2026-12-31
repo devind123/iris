@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Follow } from "@/components/shell/follow";
 import { RunTag } from "@/components/shell/run-tag";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tile } from "@/components/ui/tile";
 import { businessLook } from "@/lib/business-icon";
 import { day } from "@/lib/format";
@@ -84,13 +84,14 @@ export function CaseView({ file, role, next, initialTab, thread, events, stalled
           <Progress file={playing ? { ...file, status: status === "failed" ? "failed" : "working" } : file} />
           {watching ? <Working id={file.id} events={events.slice(before.steps)} attachments={before.read ? [] : thread.find((m) => m.attachments.length)?.attachments ?? []} done={!working && status !== "failed"} failed={status === "failed"} stalled={stalled} onPlayed={() => { setPlaying(false); window.scrollTo({ top: 0 }); }} /> : (
             <Tabs value={tab} onValueChange={(next) => changeTab(next as Tab)} className="rise gap-0">
-              <TabsList variant="line" className="h-10! w-full justify-start gap-5 border-b p-0">
+              <TabsList variant="line" className="h-10! w-full justify-start relative gap-5 border-b p-0">
                 {TABS.map((t) => (
-                  <TabsTrigger key={t.id} value={t.id} className="h-10 flex-none rounded-none px-0 font-normal after:bottom-[-1px]! after:h-0.5! after:bg-brand! data-active:font-medium">
+                  <TabsTrigger key={t.id} value={t.id} className="h-10 flex-none rounded-none px-0 font-normal after:hidden data-active:font-medium">
                     {t.name}
                     {role === "assistant" && ((t.id === "emails" && data.draft) || (t.id === "brief" && data.tasks.length)) ? <span className="size-1.5 rounded-full bg-person"><span className="sr-only">needs you</span></span> : null}
                   </TabsTrigger>
                 ))}
+                <TabsIndicator className="absolute bottom-[-1px] left-0 h-0.5 w-(--active-tab-width) translate-x-(--active-tab-left) bg-brand transition-[translate,width] duration-300 ease-(--ease-iris)" renderBeforeHydration />
               </TabsList>
               <TabsContent value="brief" className="pt-8 text-base"><Brief file={file} role={role} next={next} selected={source} onSource={show} onEmails={() => changeTab("emails")} brokerLink={thread.findLast((m) => m.link)?.link ?? null} /></TabsContent>
               <TabsContent value="entry" className="rise pt-8 text-base"><Entry file={file} selected={source} onSource={show} /></TabsContent>

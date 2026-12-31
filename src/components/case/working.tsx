@@ -92,7 +92,7 @@ export function Working({ id, events, attachments, done, failed, stalled, onPlay
             const sheet = name.endsWith(".xlsx");
             const Icon = sheet ? FileSpreadsheet : FileText;
             return (
-              <li key={name} className={cn("relative flex items-center gap-2 overflow-hidden rounded-lg bg-white px-3 py-2 text-sm shadow-lift", opened && !read && "scanning")}>
+              <li key={name} className={cn("relative flex items-center gap-2 overflow-hidden rounded-lg bg-muted px-3 py-2 text-sm", opened && !read && "scanning")}>
                 <Icon className={cn("size-4", sheet ? "text-[#047857]" : "text-[#c2410c]")} strokeWidth={1.75} aria-hidden="true" />{name}
                 {read ? <span className="pop grid size-4 place-items-center rounded-full bg-[#10a672] text-white"><Check className="size-2.5" strokeWidth={3} aria-hidden="true" /><span className="sr-only">read</span></span> : null}
               </li>
@@ -101,7 +101,7 @@ export function Working({ id, events, attachments, done, failed, stalled, onPlay
         </ul>
       ) : null}
 
-      <ol className="mt-4 rounded-xl bg-white p-5 shadow-lift" aria-live="polite">
+      <ol className="mt-6 border-t pt-6" aria-live="polite">
         {steps.map((e, i) => {
           const last = i === steps.length - 1 && (complete || stopped);
           return (

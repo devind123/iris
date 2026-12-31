@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 export function Card({ title, about, children, className }: { title: string; about?: string; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cn("flex min-w-0 flex-col rounded-xl bg-white p-5 shadow-lift", className)}>
+    <section className={cn("flex min-w-0 flex-col border-t pt-5", className)}>
       <h3 className="mb-5 flex items-center gap-1.5 text-[15px] leading-5 font-semibold tracking-[-0.01em]">{title}{about ? <About about={title.toLowerCase()}>{about}</About> : null}</h3>
       {children}
     </section>
@@ -17,9 +17,9 @@ export type Figure = { icon: LucideIcon; hue: Hue; name: string; value: string; 
 /** The headline numbers, four across. */
 export function Figures({ items }: { items: Figure[] }) {
   return (
-    <dl className="stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <dl className="stagger grid gap-x-8 gap-y-8 sm:grid-cols-2 xl:grid-cols-4">
       {items.map(({ icon, hue, name, value, note, about }) => (
-        <div key={name} className="flex min-w-0 flex-col rounded-xl bg-white p-5 shadow-lift">
+        <div key={name} className="flex min-w-0 flex-col border-t pt-5">
           <dt className="flex items-center gap-2.5 text-sm text-soft"><Tile icon={icon} hue={hue} className="size-7 rounded-md [&>svg]:size-[15px]" />{name}{about ? <About about={name.toLowerCase()}>{about}</About> : null}</dt>
           <dd className="mt-4 text-[28px] leading-8 font-semibold tracking-[-0.03em]">{value}</dd>
           <dd className="mt-1 truncate text-[13px] leading-5 text-soft">{note}</dd>

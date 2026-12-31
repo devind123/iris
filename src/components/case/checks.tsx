@@ -1,5 +1,5 @@
 import { Check as Tick, ChevronDown, Minus, X } from "lucide-react";
-import { About } from "@/components/ui/tip";
+import { Section } from "@/components/ui/section";
 import type { Check } from "@/engine/assess";
 import { cn } from "@/lib/utils";
 
@@ -10,27 +10,26 @@ export function Checks({ checks, version }: { checks: Check[]; version: string }
   const of = (status: Check["status"]) => checks.filter((c) => c.status === status);
   const first = [...of("fired"), ...of("open")];
   return (
-    <section>
-      <div className="mb-3 flex items-center gap-1.5"><h2 className="text-[17px] font-semibold tracking-[-0.015em]">Rules</h2><About about="the rules">Appetite guide version {version}, written by us for this demo. Tarnfield&apos;s own guide would replace it.</About></div>
-      <div className="overflow-hidden rounded-xl bg-white shadow-lift">
-        {first.length ? <ul>{first.map((c) => <Rule key={c.rule} check={c} />)}</ul> : null}
+    <Section title="Rules" about={`Appetite guide version ${version}, written by us for this demo. Tarnfield's own guide would replace it.`}>
+      <div className="-mt-1 divide-y">
+        {first.length ? <ul className="divide-y">{first.map((c) => <Rule key={c.rule} check={c} />)}</ul> : null}
         <Fold title="passed" checks={of("clear")} />
         <Fold title={of("na").length === 1 ? "doesn't apply" : "don't apply"} checks={of("na")} />
       </div>
-    </section>
+    </Section>
   );
 }
 
 function Fold({ title, checks }: { title: string; checks: Check[] }) {
   if (!checks.length) return null;
   return (
-    <details className="group border-t first:border-t-0">
-      <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 transition-colors hover:bg-paper focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
+    <details className="group">
+      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg py-3 transition-colors hover:text-brand focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
         <Mark status={checks[0].status} />
         <span className="flex-1">{checks.length} {title}</span>
         <ChevronDown className="size-4 text-soft transition-transform group-open:rotate-180" aria-hidden="true" />
       </summary>
-      <ul className="border-t bg-paper">{checks.map((c) => <Rule key={c.rule} check={c} />)}</ul>
+      <ul className="divide-y border-t pl-7">{checks.map((c) => <Rule key={c.rule} check={c} />)}</ul>
     </details>
   );
 }
@@ -44,7 +43,7 @@ const Mark = ({ status }: { status: Check["status"] }) => (
 
 function Rule({ check: c }: { check: Check }) {
   return (
-    <li className="flex gap-3 border-b px-4 py-3 last:border-b-0">
+    <li className="flex gap-3 py-3">
       <span className="flex h-6 items-center"><Mark status={c.status} /></span>
       <span className="min-w-0 flex-1">
         <span className="block">{c.label}</span>

@@ -5,6 +5,7 @@ import { RunLive } from "@/components/inbox/run-live";
 import { Follow } from "@/components/shell/follow";
 import { RunTag } from "@/components/shell/run-tag";
 import { buttonVariants } from "@/components/ui/button";
+import { Slide } from "@/components/ui/slide";
 import { Tag, type Tone } from "@/components/ui/tag";
 import { Tile } from "@/components/ui/tile";
 import { businessLook } from "@/lib/business-icon";
@@ -48,7 +49,8 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             return (
               <li key={x.id} className="border-b">
                 <Link href={`/inbox?m=${x.id}`} scroll={false} aria-current={x.id === open?.id ? "true" : undefined}
-                  className={cn("group flex gap-3.5 px-5 py-3.5 transition-colors hover:bg-paper focus-visible:bg-paper focus-visible:outline-none", x.id === open?.id && "bg-brand-tint shadow-[inset_2px_0_0_var(--brand)] hover:bg-brand-tint")}>
+                  className={cn("group relative isolate flex gap-3.5 px-5 py-3.5 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand", x.id !== open?.id && "hover:bg-paper")}>
+                  {x.id === open?.id ? <Slide id="email-here" className="bg-brand-tint shadow-[inset_2px_0_0_var(--brand)]" /> : null}
                   <Tile {...businessLook(files.get(x.caseId)?.data.business ?? null)} className="mt-0.5" />
                   <span className="min-w-0 flex-1">
                   <span className="flex justify-between gap-3 text-[13px] text-soft"><span className="truncate">{x.sender}</span><span className="figure shrink-0">{time(x.at)}</span></span>
@@ -65,39 +67,34 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         </ul>
       </section>
       {open && file ? (
-        <article key={open.id} className="stagger relative space-y-3 bg-paper p-3 lg:overflow-y-auto lg:p-4">
-          <div className="overflow-hidden rounded-xl bg-white shadow-lift">
-            <h2 className="px-5 py-4 text-[20px] leading-snug font-semibold tracking-[-0.02em] lg:px-6">{open.subject}</h2>
-            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t px-5 py-3.5 lg:px-6">
-              <span className="flex items-center gap-3">
-                <Tile {...businessLook(file.data.business)} />
-                <span><span className="mb-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-medium">{file.data.insured}<RunTag run={file.data.run} /></span><Tag tone={STATUS[file.status].tone} icon={STATUS[file.status].icon}>{STATUS[file.status].text}</Tag></span>
-              </span>
-              <span className="flex flex-wrap items-center gap-2">
-                {file.data.sampleId && file.data.run.mode === "recorded" ? <RunLive key={open.id} sample={file.data.sampleId} /> : null}
-                <Link href={`/cases/${file.id}`} className={buttonVariants({ size: "lg", className: "px-4" })}>Open the case</Link>
-              </span>
+        <article key={open.id} className="stagger px-5 py-7 lg:overflow-y-auto lg:px-9 lg:py-8">
+          <header className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+            <div>
+              <h2 className="text-[24px] leading-tight font-semibold tracking-[-0.025em]">{open.subject}</h2>
+              <p className="mt-2.5 flex flex-wrap items-center gap-2"><Tag tone={STATUS[file.status].tone} icon={STATUS[file.status].icon}>{STATUS[file.status].text}</Tag><RunTag run={file.data.run} /></p>
+            </div>
+            <span className="flex flex-wrap items-center gap-2">
+              {file.data.sampleId && file.data.run.mode === "recorded" ? <RunLive key={open.id} sample={file.data.sampleId} /> : null}
+              <Link href={`/cases/${file.id}`} className={buttonVariants({ size: "lg", className: "px-4" })}>Open the case</Link>
+            </span>
+          </header>
+          <div className="mt-6 flex items-center gap-3 border-t pt-6">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#ebe4ff] text-sm font-medium text-[#6d28d9]" aria-hidden="true">{open.sender.split(" ").slice(0, 2).map((w) => w[0]).join("")}</span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4"><p className="font-medium">{open.sender}</p><p className="figure text-[13px] text-soft">{time(open.at)} ET</p></div>
+              <p className="truncate text-[13px] text-soft">{file.data.broker.email} to {open.recipient}</p>
             </div>
           </div>
-          <div className="rounded-xl bg-white px-5 py-5 shadow-lift lg:px-6">
-            <div className="flex items-start gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#ebe4ff] text-sm font-medium text-[#6d28d9]" aria-hidden="true">{open.sender.split(" ").slice(0, 2).map((w) => w[0]).join("")}</span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4"><p className="font-medium">{open.sender}</p><p className="figure text-[13px] text-soft">{time(open.at)} ET</p></div>
-                <p className="truncate text-[13px] text-soft">{file.data.broker.email} to {open.recipient}</p>
-              </div>
-            </div>
+          <p className="mt-7 max-w-[72ch] leading-relaxed whitespace-pre-line">{open.body}</p>
             {open.attachments.length ? (
-              <ul className="mt-4 flex flex-wrap gap-2" aria-label="Attachments">
+              <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2.5 border-t pt-5" aria-label="Attachments">
                 {open.attachments.map((name) => {
                   const sheet = name.endsWith(".xlsx");
                   const Icon = sheet ? FileSpreadsheet : FileText;
-                  return <li key={name} className="flex items-center gap-2 rounded-md border bg-white px-3 py-2 text-sm"><Icon className={cn("size-4", sheet ? "text-[#047857]" : "text-[#c2410c]")} strokeWidth={1.75} aria-hidden="true" />{name}</li>;
+                  return <li key={name} className="flex items-center gap-2 text-sm"><Icon className={cn("size-4", sheet ? "text-[#047857]" : "text-[#c2410c]")} strokeWidth={1.75} aria-hidden="true" />{name}</li>;
                 })}
               </ul>
             ) : null}
-            <div className="mt-5 border-t pt-5"><p className="max-w-[80ch] leading-relaxed whitespace-pre-line">{open.body}</p></div>
-          </div>
         </article>
       ) : <p className="p-12 text-soft">No emails yet. New submissions appear here as they arrive.</p>}
     </div>

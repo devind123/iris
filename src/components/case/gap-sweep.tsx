@@ -27,9 +27,9 @@ export function GapSweep({ gap }: { gap: Gap }) {
   const shows = blocking && !gap.mandatory && gap.sweep !== null && !gap.finding.includes("also depends");
   const scale = gap.sweep?.kind === "scale" ? gap.sweep : null;
   return (
-    <div className="rounded-xl bg-white p-5 shadow-lift">
+    <div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h3 className="text-[17px] font-medium tracking-[-0.015em]">{gap.field}{gap.subject ? <span className="font-normal text-soft"> of the {gap.subject.charAt(0).toLowerCase() + gap.subject.slice(1)}</span> : null}</h3>
+        <h3 className="text-base font-medium tracking-[-0.015em]">{gap.field}{gap.subject ? <span className="font-normal text-soft"> of the {gap.subject.charAt(0).toLowerCase() + gap.subject.slice(1)}</span> : null}</h3>
         <Tag tone={blocking ? "person" : "quote"} icon={blocking ? CirclePause : Check}>{RESULT[gap.result]}</Tag>
       </div>
       {scale ? <Scale key={run} sweep={scale} /> : gap.sweep?.kind === "options" ? <Options sweep={gap.sweep} /> : null}
