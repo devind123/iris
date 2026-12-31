@@ -1,6 +1,8 @@
+"use client";
+
 import { Check as Tick, Minus, X } from "lucide-react";
+import { useState } from "react";
 import { Section } from "@/components/ui/section";
-import { Tag } from "@/components/ui/tag";
 import type { Check } from "@/engine/assess";
 import { cn } from "@/lib/utils";
 
@@ -15,37 +17,56 @@ const rowsOf = (checks: Check[]): Row[] => ORDER.flatMap((status) => checks.filt
   return [{ key: c.rule, name: c.label, note: state === "open" ? `Not known yet${c.detail ? `: ${c.detail}` : ""}` : c.detail, actual: "", limit: "", state }];
 });
 
-/** Every rule in the appetite guide: the file's own figure beside the limit. */
+const GROUPS = [
+  { state: "failed", label: "Failed", on: "border-decline-line bg-decline-tint text-decline" },
+  { state: "open", label: "Open", on: "border-person-line bg-person-tint text-person-ink" },
+  { state: "passed", label: "Passed", on: "border-quote-line bg-quote-tint text-quote" },
+  { state: "na", label: "Not relevant", on: "border-line bg-secondary text-ink" },
+] as const;
+const FIRST = 8;
+
+/** The appetite guide, one group at a time, so it reads the same with eight rules or eighty. Opens on what needs attention. */
 export function Checks({ checks, version }: { checks: Check[]; version: string }) {
+  const [picked, setPicked] = useState<Row["state"] | null>(null);
+  const [all, setAll] = useState(false);
+  const rows = rowsOf(checks);
+  const groups = GROUPS.map((g) => ({ ...g, rows: rows.filter((r) => r.state === g.state) })).filter((g) => g.rows.length);
+  const group = groups.find((g) => g.state === picked) ?? groups[0];
+  if (!group) return null;
+  const shown = all ? group.rows : group.rows.slice(0, FIRST);
   return (
     <Section id="rules" className="scroll-mt-8" title="Rules" about={`Appetite guide version ${version}, written by us for this demo. Tarnfield's own guide would replace it.`}>
-      <div className="overflow-hidden rounded-xl bg-white shadow-lift">
-        <table className="w-full text-left text-[15px] tabular-nums">
-          <thead className="border-b bg-paper text-[13px] text-soft">
-            <tr>{["Rule", "This file", "Limit", "Result"].map((h) => <th key={h} className={cn("h-10 pr-4 font-normal first:pl-5 last:w-px last:pr-5", h === "Limit" && "hidden sm:table-cell")}>{h}</th>)}</tr>
-          </thead>
-          <tbody>
-            {rowsOf(checks).map((r) => (
-              <tr key={r.key} className="border-b border-[#f1efec] last:border-b-0">
-                <th scope="row" className={cn("py-3 pr-4 pl-5 font-medium", r.state === "na" && "font-normal text-soft")}>
-                  {r.name}{r.note ? <span className="block text-[13px] leading-5 font-normal text-soft">{r.note}</span> : null}
-                </th>
-                <td className={cn("py-3 pr-4", r.state === "failed" && "font-semibold text-decline")}>
-                  {r.actual}{r.limit ? <span className="block text-[13px] font-normal text-soft sm:hidden">{r.limit === "None" ? "None allowed" : `Limit ${r.limit}`}</span> : null}
-                </td>
-                <td className="hidden py-3 pr-4 text-soft sm:table-cell">{r.limit}</td>
-                <td className="py-3 pr-5 whitespace-nowrap"><Result state={r.state} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Show rules">
+        {groups.map((g) => {
+          const on = g === group;
+          return (
+            <button key={g.state} type="button" aria-pressed={on} onClick={() => { setPicked(g.state); setAll(false); }}
+              className={cn("flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand", on ? cn("font-medium", g.on) : "bg-white text-soft hover:border-input hover:text-ink")}>
+              <Mark state={g.state} />{g.label}<span className="tabular-nums">{g.rows.length}</span>
+            </button>
+          );
+        })}
       </div>
+      <ul key={group.state} className="rise mt-6 grid gap-x-10 gap-y-5 sm:grid-cols-2">
+        {shown.map((r) => (
+          <li key={r.key} className="min-w-0">
+            <span className="block text-sm leading-5 text-soft">{r.name}</span>
+            {r.limit ? (
+              <span className="mt-0.5 block text-[15px] leading-6 tabular-nums">
+                <span className={cn("font-medium", r.state === "failed" && "text-decline")}>{r.actual}</span>
+                <span className="ml-2 text-sm text-soft">{r.limit === "None" ? "none allowed" : `limit ${r.limit}`}</span>
+              </span>
+            ) : r.note ? <span className="mt-0.5 block text-[15px] leading-6">{r.note}</span> : null}
+          </li>
+        ))}
+      </ul>
+      {group.rows.length > shown.length ? <button type="button" onClick={() => setAll(true)} className="mt-5 cursor-pointer rounded text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-brand">Show {group.rows.length - shown.length} more</button> : null}
     </Section>
   );
 }
 
-function Result({ state }: { state: Row["state"] }) {
-  if (state === "na") return <Tag icon={Minus}>Not relevant</Tag>;
-  if (state === "open") return <Tag tone="person">Open</Tag>;
-  return state === "passed" ? <Tag tone="quote" icon={Tick}>Passed</Tag> : <Tag tone="decline" icon={X}>Failed</Tag>;
+function Mark({ state }: { state: Row["state"] }) {
+  if (state === "open") return <span className="grid size-4 place-items-center" aria-hidden="true"><span className="size-2 rounded-full bg-person" /></span>;
+  const Icon = state === "failed" ? X : state === "passed" ? Tick : Minus;
+  return <Icon className="size-4" strokeWidth={2.25} aria-hidden="true" />;
 }
