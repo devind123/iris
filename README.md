@@ -6,7 +6,7 @@ Tarnfield gets about 1,200 submissions a month by email. Nine assistants retype 
 
 ## Try it
 
-Open **https://iris-ochre-three.vercel.app** and pick one of the three starting points. There is no sign-up. Switch between the assistant, underwriters, CUO and compliance lead at the bottom left.
+Open **https://iris-ochre-three.vercel.app** and pick one of the four starting points. There is no sign-up. Switch between the assistant, underwriters, CUO and compliance lead at the bottom left.
 
 - **Kessler Machine Shop:** a missing detail that can't matter. The file goes straight to an underwriter.
 - **Tolland Furniture:** a missing detail that decides the outcome. Approve the question, answer it as the broker, and the file moves on.
