@@ -47,20 +47,20 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             const on = x.id === open?.id;
             const about = files.get(x.caseId);
             const { name, firm } = split(x.sender);
-            const from = `${/^re:/i.test(x.subject) ? "Reply from " : ""}${firm || name}`;
             return (
               <li key={x.id} className="border-b border-[#f1efec]">
                 <Link href={`/inbox?m=${x.id}`} scroll={false} aria-current={on ? "true" : undefined}
-                  className={cn("group relative isolate flex items-center gap-3.5 px-5 py-[18px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand", !on && "hover:bg-paper")}>
+                  className={cn("group relative isolate flex gap-3.5 px-5 py-5 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand", !on && "hover:bg-paper")}>
                   {on ? <Slide id="email-here" className="bg-brand-tint shadow-[inset_3px_0_0_var(--brand)]" /> : null}
                   <Tile {...businessLook(about?.data.business ?? null)} />
                   <span className="min-w-0 flex-1">
-                    <span className={cn("flex items-baseline justify-between gap-4", !x.read && "font-bold")}>
+                    <span className={cn("flex items-baseline justify-between gap-4", x.read ? "font-medium" : "font-bold")}>
                       <span className="truncate text-base leading-6">{x.read ? null : <span className="sr-only">Unread, </span>}{about?.data.insured ?? name}</span>
-                      <span className={cn("shrink-0 text-[13px] tabular-nums", x.read && "text-soft")}>{stamp(x.at)}</span>
+                      <span className={cn("shrink-0 text-[13px] tabular-nums", x.read && "font-normal text-soft")}>{stamp(x.at)}</span>
                     </span>
-                    <span className="mt-1 flex items-center justify-between gap-4 text-[13px] leading-5 text-soft">
-                      <span className="truncate">{from}</span>
+                    <span className={cn("mt-0.5 block truncate text-sm leading-5", !x.read && "font-semibold")}>{x.subject}</span>
+                    <span className="mt-3 flex items-center justify-between gap-4 text-[13px] leading-5 text-soft">
+                      <span className="truncate">{firm || name}</span>
                       {about ? <Assignee name={assigneeOf(about)?.name ?? null} className="shrink-0" /> : null}
                     </span>
                   </span>
@@ -90,7 +90,7 @@ function Email({ message, file }: { message: { sender: string; recipient: string
           <Link href={`/cases/${file.id}`} className={buttonVariants({ size: "lg", className: "px-4" })}>Open the case<ArrowRight /></Link>
         </div>
       </div>
-      <div className="stagger max-w-[880px] px-5 py-7 lg:px-8">
+      <div className="stagger px-5 py-7 lg:px-8">
         <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.02em]">{message.subject}</h2>
         <div className="mt-5 flex items-center gap-3 border-b pb-5">
           <Initials name={name} />
@@ -103,7 +103,7 @@ function Email({ message, file }: { message: { sender: string; recipient: string
         {message.attachments.length ? (
           <section className="mt-9">
             <h3 className="text-sm font-medium">{message.attachments.length} {message.attachments.length === 1 ? "attachment" : "attachments"}</h3>
-            <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+            <ul className="mt-3 grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
               {message.attachments.map((a) => {
                 const doc = file.data.documents.find((d) => d.name === a);
                 const inside = <><FileTile name={a} /><span className="min-w-0"><span className="block truncate text-[15px] font-medium">{a.replace(/\.\w+$/, "")}</span><span className="block text-[13px] text-soft">{fileKind(a)}</span></span></>;
