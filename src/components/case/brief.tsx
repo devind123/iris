@@ -1,20 +1,22 @@
 "use client";
 
-import { FileSpreadsheet, FileText, Info } from "lucide-react";
+import { Check, FileSpreadsheet, FileText, Info, Mail, Repeat2, X, type LucideIcon } from "lucide-react";
 import { useTransition } from "react";
 import { switchRole } from "@/app/actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tile } from "@/components/ui/tile";
+import type { Gap } from "@/engine/assess";
 import { ACTION_LABEL } from "@/lib/format";
 import { HOLD_ICON, OUTCOME_TILE } from "@/lib/icons";
 import { PEOPLE } from "@/lib/people";
-import type { Role, SourceRef } from "@/lib/types";
+import { limitsBehind, type Limit } from "@/lib/limits";
+import { sameRef } from "@/lib/source";
+import type { CaseData, Doc, Role, SourceRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import type { CaseFile, NextFile } from "./case-view";
 import { Checks } from "./checks";
 import { DecisionPanel } from "./decision-panel";
 import { GapSweep } from "./gap-sweep";
-import { SourceLink } from "./source-link";
 import { TaskCard } from "./task-card";
 
 type Props = { file: CaseFile; role: Role; next: NextFile; selected: SourceRef | null; onSource: (ref: SourceRef) => void; onEmails: () => void; brokerLink: string | null };
@@ -26,46 +28,54 @@ export function Brief({ file, role, next, selected, onSource, onEmails, brokerLi
   const holding = gaps.filter((g) => g.result === "blocking").length;
   const unverified = data.entry.filter((f) => f.status === "unverified").length;
   const verdict = status === "decided" && file.decision ? file.decision.action : recommendation?.action;
+  const { failed, passed } = limitsBehind(checks);
+  const shown = gaps.filter((g) => g.result !== "not_needed");
+  const deciding = status === "ready" || status === "decided";
   return (
-    <div className="space-y-12 pb-16">
-      <section>
-        <div className="overflow-hidden rounded-xl bg-white shadow-lift">
-          <div className="flex gap-4 p-5">
-            {verdict ? <Tile {...OUTCOME_TILE[verdict]} /> : <Tile icon={HOLD_ICON} hue="yellow" />}
-            <div className="min-w-0 flex-1">
-              <h2 className="text-[22px] leading-10 font-semibold tracking-[-0.02em]">
-                {status === "decided" && file.decision ? `Decided: ${ACTION_LABEL[file.decision.action].toLowerCase()}`
-                  : recommendation ? `Recommended: ${ACTION_LABEL[recommendation.action].toLowerCase()}`
-                  : "No recommendation yet"}
-              </h2>
-              <p>
-                {status === "decided" && recommendation ? `Iris recommended ${ACTION_LABEL[recommendation.action].toLowerCase()}. ` : ""}
-                {recommendation?.reason ?? `${holding === 1 ? "One missing detail decides" : `${holding} missing details decide`} the outcome, so Iris is not guessing.`}
-                {unverified && status === "ready" ? ` ${unverified === 1 ? "One value is" : `${unverified} values are`} unverified.` : ""}
-              </p>
-              {data.summary ? <p className="mt-2 max-w-[68ch] text-[15px] leading-relaxed text-soft">{data.summary}</p> : null}
-            </div>
+    <div className="space-y-10 pb-16">
+      <section className="overflow-hidden rounded-xl bg-white shadow-lift">
+        <div className="flex gap-4 p-5">
+          {verdict ? <Tile {...OUTCOME_TILE[verdict]} /> : <Tile icon={HOLD_ICON} hue={status === "waiting_broker" ? "neutral" : "yellow"} />}
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[22px] leading-10 font-semibold tracking-[-0.02em]">
+              {status === "decided" && file.decision ? `Decided: ${ACTION_LABEL[file.decision.action].toLowerCase()}`
+                : recommendation ? `Recommended: ${ACTION_LABEL[recommendation.action].toLowerCase()}`
+                : "No recommendation yet"}
+            </h2>
+            <p>
+              {status === "decided" && recommendation ? `Iris recommended ${ACTION_LABEL[recommendation.action].toLowerCase()}. ` : ""}
+              {recommendation ? (failed.length ? recommendation.short : recommendation.reason) : `${holding === 1 ? "One missing detail decides" : `${holding} missing details decide`} the outcome, so Iris is not guessing.`}
+              {unverified && status === "ready" ? ` ${unverified === 1 ? "One value is" : `${unverified} values are`} unverified.` : ""}
+            </p>
+            {data.summary ? <p className="mt-2 max-w-[68ch] text-[15px] leading-relaxed text-soft">{data.summary}</p> : null}
           </div>
-          {status === "ready" || status === "decided" ? <DecisionPanel file={file} role={role} next={next} />
-            : data.tasks.length ? null : <Blocked file={file} role={role} onEmails={onEmails} brokerLink={brokerLink} />}
         </div>
-        {status === "ready" || status === "decided" ? null : data.tasks.map((t) => <TaskCard key={t.gap} id={file.id} task={t} role={role} onSource={onSource} />)}
+        {failed.length ? <Limits failed={failed} passed={passed} /> : null}
       </section>
 
-      {data.notices.length ? (
+      {data.insight || data.notices.length ? (
         <section>
           <h2 className="mb-3 text-[17px] font-semibold tracking-[-0.015em]">Worth knowing</h2>
-          <ul className="overflow-hidden rounded-xl bg-white shadow-lift">{data.notices.map((n) => <li key={n.text} className="flex gap-3 border-b px-4 py-3.5 last:border-b-0"><Tile icon={Info} hue="indigo" className="size-7 rounded-md [&>svg]:size-4" /><span className="min-w-0 flex-1"><SourceLink source={n.source} selected={selected} onSource={onSource}>{n.text}</SourceLink></span></li>)}</ul>
+          <ul className="overflow-hidden rounded-xl bg-white shadow-lift">
+            {data.insight ? <Note icon={Repeat2} text={data.insight.text} why={null} sources={data.insight.sources} {...{ data, selected, onSource }} /> : null}
+            {data.notices.map((n) => <Note key={n.text} icon={Info} text={n.text} why={n.gap && data.settled[n.gap] ? `Settled since. ${data.settled[n.gap]}.` : n.why} sources={n.sources} {...{ data, selected, onSource }} />)}
+          </ul>
         </section>
       ) : null}
 
-      {gaps.length ? (
+      {shown.length ? (
         <section>
-          <h2 className="mb-4 text-[17px] font-semibold tracking-[-0.015em]">What&apos;s missing, and whether it matters</h2>
-          <div className="space-y-4">{gaps.filter((g) => g.result !== "not_needed").map((gap) => <GapSweep key={gap.id} gap={gap} />)}</div>
-          {unneeded.length ? <p className="mt-4 text-sm text-soft">Also unknown, but it can&apos;t change the decision and isn&apos;t needed later: {unneeded.map((g) => `${g.field.toLowerCase()}${g.subject ? ` of the ${g.subject.split(",")[0].toLowerCase()}` : ""}`).join(", ")}.</p> : null}
+          <h2 className="mb-3 text-[17px] font-semibold tracking-[-0.015em]">Open gaps, and whether they matter</h2>
+          <div className="space-y-4">{shown.map((gap) => <GapSweep key={gap.id} gap={gap} />)}</div>
+          {unneeded.length ? <p className="mt-4 text-sm text-soft">Also unknown, but it can&apos;t change the decision and isn&apos;t needed later: {list(unneeded)}.</p> : null}
         </section>
-      ) : null}
+      ) : (
+        <p className="flex gap-2.5"><Check className="mt-1 size-4 shrink-0 text-quote" strokeWidth={2.25} aria-hidden="true" /><span>No open gaps.{unneeded.length ? <span className="text-soft"> Unknown but not needed: {list(unneeded)}.</span> : null}</span></p>
+      )}
+
+      {deciding ? <DecisionPanel file={file} role={role} next={next} />
+        : data.tasks.length ? <div className="space-y-4">{data.tasks.map((t) => <TaskCard key={t.gap} id={file.id} task={t} role={role} onSource={onSource} />)}</div>
+        : <Blocked file={file} role={role} onEmails={onEmails} brokerLink={brokerLink} />}
 
       <section>
         <h2 className="mb-1 text-[17px] font-semibold tracking-[-0.015em]">Key facts</h2>
@@ -73,9 +83,9 @@ export function Brief({ file, role, next, selected, onSource, onEmails, brokerLi
         <ul className="overflow-hidden rounded-xl bg-white shadow-lift">
           {data.facts.map((fact) => {
             const { source } = fact;
-            const on = Boolean(source && selected && source.doc === selected.doc && source.key === selected.key);
+            const on = Boolean(sameRef(source, selected));
             const file = data.documents.find((d) => d.id === source?.doc);
-            const Icon = file?.kind === "sheet" ? FileSpreadsheet : FileText;
+            const Icon = docIcon(file);
             return (
               <li key={fact.id} className="border-b last:border-b-0">
                 <button type="button" disabled={!source} aria-pressed={on} onClick={() => source && onSource(source)}
@@ -95,11 +105,61 @@ export function Brief({ file, role, next, selected, onSource, onEmails, brokerLi
   );
 }
 
+const docIcon = (doc: Doc | undefined) => (doc?.kind === "sheet" ? FileSpreadsheet : doc?.kind === "email" ? Mail : FileText);
+const list = (gaps: Gap[]) => gaps.map((g) => `${g.field.toLowerCase()}${g.subject ? ` of the ${g.subject.split(",")[0].toLowerCase()}` : ""}`).join(", ");
+
+/** The limits behind the recommendation: the file's figure beside the guide's. */
+function Limits({ failed, passed }: { failed: Limit[]; passed: Limit[] }) {
+  return (
+    <table className="w-full border-t bg-paper text-left text-[15px] tabular-nums">
+      <thead className="text-[13px] text-soft"><tr><th className="py-2 pr-3 pl-5 font-normal">Limit checked</th><th className="py-2 pr-3 font-normal">This file</th><th className="py-2 pr-5 font-normal">Limit</th></tr></thead>
+      <tbody>
+        {[...failed, ...passed].map((l) => (
+          <tr key={l.name} className="border-t align-top">
+            <th scope="row" className="py-2.5 pr-3 pl-5 font-normal"><span className="flex gap-2.5">
+              {l.ok ? <Check className="mt-1 size-4 shrink-0 text-quote" strokeWidth={2.25} aria-hidden="true" /> : <X className="mt-1 size-4 shrink-0 text-decline" strokeWidth={2.25} aria-hidden="true" />}
+              <span><span className="sr-only">{l.ok ? "Passed: " : "Failed: "}</span>{l.name}</span></span></th>
+            <td className={cn("py-2.5 pr-3 font-medium", !l.ok && "text-decline")}>{l.actual}</td>
+            <td className="py-2.5 pr-5 text-soft">{l.limit}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** One thing worth knowing, with a button for every document it rests on. */
+function Note({ icon, text, why, sources, data, selected, onSource }: { icon: LucideIcon; text: string; why: string | null; sources: SourceRef[]; data: CaseData; selected: SourceRef | null; onSource: (ref: SourceRef) => void }) {
+  return (
+    <li className="flex gap-3 border-b px-4 py-3.5 last:border-b-0">
+      <Tile icon={icon} hue="indigo" className="size-7 rounded-md [&>svg]:size-4" />
+      <div className="min-w-0 flex-1">
+        <p>{text}</p>
+        {why ? <p className="mt-0.5 text-[15px] text-soft">{why}</p> : null}
+        {sources.length ? (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {sources.map((s) => {
+              const Icon = docIcon(data.documents.find((d) => d.id === s.doc));
+              const on = sameRef(s, selected);
+              return (
+                <button key={s.doc} type="button" onClick={() => onSource(s)} aria-pressed={on}
+                  className={cn("flex items-center gap-1.5 rounded-md border bg-white px-2 py-1 text-[13px] transition-colors hover:bg-paper focus-visible:outline-2 focus-visible:outline-brand", on && "border-brand bg-brand-tint hover:bg-brand-tint")}>
+                  <Icon className="size-3.5 text-soft" strokeWidth={1.75} aria-hidden="true" />{s.where}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
 function Blocked({ file, role, onEmails, brokerLink }: { file: CaseFile; role: Role; onEmails: () => void; brokerLink: string | null }) {
   const [pending, start] = useTransition();
   const waiting = file.status === "waiting_broker";
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 border-t bg-paper p-5">
+    <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white p-5 shadow-lift">
       <p className="max-w-[62ch]">
         {waiting ? `The request is with ${file.data.broker.firm}. The file moves on when they reply.`
           : role === "assistant" ? "A request to the broker is drafted and ready for you to approve."

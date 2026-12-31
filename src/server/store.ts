@@ -196,7 +196,7 @@ export function createStore(db: Db) {
         await record(sql, workspace, caseId, from, "Broker replied", [`${answers.filter((a) => a.answer).length} of ${answers.length} answered`, named.length ? `${named.length} new ${named.length === 1 ? "attachment" : "attachments"}` : ""].filter(Boolean).join(", "));
         if (file.status === "decided") {
           // A decision is never changed. The underwriter is told, and it goes in the record.
-          const notices = [{ text: `${file.data.broker.firm} replied after this file was decided. The decision stands; read the reply under Emails.`, source: null }, ...file.data.notices];
+          const notices = [{ text: `${file.data.broker.firm} replied after this file was decided. The decision stands; read the reply under Emails.`, why: null, sources: [], gap: null }, ...file.data.notices];
           await sql.query(`update cases set data = $3 where workspace_id = $1 and id = $2`, [workspace, caseId, JSON.stringify({ ...file.data, notices })]);
           await record(sql, workspace, caseId, "Iris", "Reply arrived after the decision", "The decision was not changed. The underwriter has been alerted.");
           return null;

@@ -1,3 +1,4 @@
+import { sameRef } from "@/lib/source";
 import type { SourceRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -6,7 +7,7 @@ export function SourceLink({ source, selected, onSource, children }: {
   source: SourceRef | null; selected: SourceRef | null; onSource: (ref: SourceRef) => void; children: React.ReactNode;
 }) {
   if (!source) return <span>{children}</span>;
-  const on = selected !== null && source.doc === selected.doc && source.key === selected.key;
+  const on = sameRef(source, selected);
   return (
     <button
       type="button" onClick={() => onSource(source)} aria-pressed={on} title={`Show in ${source.where}`}

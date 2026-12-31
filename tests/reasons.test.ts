@@ -18,9 +18,9 @@ describe("the reason under each status", () => {
     expect(gapLine(gap)).toBe(`Storage shed build year missing. Tested ${from}-${to}: refer up to 1959, quote from 1960.`);
   });
   it("names the rule and the fact", () => {
-    expect(reasonFor(get("orrin-cold-storage"))).toBe("5 claims, $316k paid. Limit: under 5 claims and up to $1M paid in 5 years.");
-    expect(reasonFor(get("lakefront-self-storage"))).toBe("Rule not met: no locations in FL or LA (Building A, Building B).");
-    expect(reasonFor(get("delmar-print-works"))).toMatch(/^Meets all \d appetite rules/);
+    expect(reasonFor(get("orrin-cold-storage"))).toBe("5 claims in 5 years, limit 4. Passed: $315,700 paid in 5 years, limit $1,000,000.");
+    expect(reasonFor(get("lakefront-self-storage"))).toBe("2 of 2 locations in FL or LA (Building A, Building B), none allowed. Passed: oldest roof 14 years (Building B), limit 20 years.");
+    expect(reasonFor(get("delmar-print-works"))).toMatch(/^Meets all \d rules that apply/);
   });
   it("says what each answer would mean when a gap holds the file", () => {
     expect(reasonFor(get("ridgeway-foods"))).toBe("Distribution warehouse sprinklers: documents disagree. No: refer. Yes: quote.");

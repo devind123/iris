@@ -24,7 +24,7 @@ Open **https://iris-ochre-three.vercel.app** and pick one of the three starting 
 | Case agent | Wakes on a new email, a broker's reply or a person's answer, and picks one step at a time from four tools | It has no tool to quote, decline or refer. Code refuses steps that break the rules |
 | Document reader | Finds values and says which line each is on | Code checks the value really is there. Two models read each scan separately |
 | Broker writer | Writes one combined request, and works out what a vague reply means | Any figure must be in the broker's own words. An assistant approves every request |
-| Brief writer | Sums up the business and picks the key facts | A summary with a figure that isn't in the file is thrown away |
+| Brief writer | Sums up the business, picks the key facts and names a cause of loss that keeps coming back | A summary with a figure that isn't in the file is thrown away. A repeated cause has to be printed on two or more claims, and code does the counting and adding |
 
 If the AI models don't answer, plain code takes the standard next steps or a person can try again. A submission is never lost.
 
@@ -37,10 +37,10 @@ Built with Next.js, Postgres and free Gemini Flash-Lite models through the AI SD
 | Test | Outcomes right | Values right | Wrongly let through |
 |---|---|---|---|
 | Twenty unseen submissions, **first attempt** | **16 of 20** | 371 of 388 | 1 |
-| The same twenty, after fixing what they exposed | 19 of 20 | 385 of 388 | 0 |
+| The same twenty, after fixing what they exposed (latest run, 31 Dec) | 18 of 20 | 383 of 388 | 0 |
 | The nine demo submissions it was built with | 9 of 9 | 1,164 of 1,164 | 0 |
 
-The first row is the honest one. The twenty files (`evaluation/`) use formats the reader was not built with. The file wrongly let through gave its values in thousands of dollars; Iris now converts those and says so. All the documents are synthetic, so real ones will be harder. A single run can also vary, because the models do.
+The first row is the honest one. The twenty files (`evaluation/`) use formats the reader was not built with. The file wrongly let through gave its values in thousands of dollars; Iris now converts those and says so. All the documents are synthetic, so real ones will be harder. A single run can also vary, because the models do: the same twenty scored 19 a day earlier, and the older code scores the same on the two misses today. Both misses held a file that could have moved on.
 
 The gap test itself agrees with a separate brute-force version of the rules on 10,000 random files (`tests/oracle.test.ts`).
 

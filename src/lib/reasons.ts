@@ -1,8 +1,7 @@
 import type { Gap } from "@/engine/assess";
-import { yearsBefore } from "@/engine/evaluate";
-import { CURRENT_RULES } from "@/engine/rules";
 import { isUnknown, type Maybe } from "@/engine/submission";
 import { ACTION_LABEL, money } from "./format";
+import { limitsBehind, sayLimits } from "./limits";
 import { PEOPLE } from "./people";
 import type { Action, Case, CaseData, Decider } from "./types";
 
@@ -34,16 +33,6 @@ export function gapLine(gap: Gap): string {
 /** The first gap in full, and how many more there are. */
 const gapLines = (gaps: Gap[]) => (gaps.length ? `${gapLine(gaps[0])}${gaps.length > 1 ? ` ${gaps.length - 1} more ${gaps.length === 2 ? "detail" : "details"} open.` : ""}` : "");
 
-/** The claims the decline rule counts, as a fact. */
-function claimsFact(data: CaseData): string {
-  const s = data.submission;
-  if (!s || isUnknown(s.claims) || isUnknown(s.startDate)) return "";
-  const from = yearsBefore(s.startDate, CURRENT_RULES.claims.years);
-  const counted = s.claims.filter((c) => !isUnknown(c.date) && c.date >= from);
-  const paid = counted.reduce((n, c) => n + (isUnknown(c.paid) ? 0 : c.paid), 0);
-  return `${counted.length} ${counted.length === 1 ? "claim" : "claims"}, ${money(paid)} paid. `;
-}
-
 /** The rule or fact behind a file's status. */
 export function reasonFor({ data, decision }: Pick<Case, "data" | "decision">): string {
   const a = data.assessment;
@@ -51,10 +40,11 @@ export function reasonFor({ data, decision }: Pick<Case, "data" | "decision">): 
   const blocking = a.gaps.filter((g) => g.result === "blocking");
   if (blocking.length || !a.recommendation) return gapLines(blocking);
   const rec = a.recommendation.action;
-  const fired = a.checks.filter((c) => c.status === "fired" && (rec === "decline") === (c.rule === "claims"));
-  const rule = fired.map((c) => (c.rule === "claims" ? `${claimsFact(data)}Limit: ${c.label.charAt(0).toLowerCase()}${c.label.slice(1)}.` : `Rule not met: ${c.label.charAt(0).toLowerCase()}${c.label.slice(1)}${c.detail ? ` (${c.detail})` : ""}.`)).join(" ");
+  const { failed, passed } = limitsBehind(a.checks);
+  const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  const rule = failed.length ? `${capital(sayLimits(failed))}.${passed.length ? ` Passed: ${sayLimits(passed)}.` : ""}` : "";
   const open = gapLines(a.gaps.filter((g) => g.result === "non_blocking"));
-  const why = [rule, open].filter(Boolean).join(" ") || `Meets all ${a.checks.length} appetite rules. Nothing missing.`;
+  const why = [rule, open].filter(Boolean).join(" ") || `Meets all ${a.checks.filter((c) => c.status === "clear").length} rules that apply. Nothing missing.`;
   return decision && decision.action !== rec ? `Iris recommended ${ACTION_LABEL[rec].toLowerCase()}. ${why}` : why;
 }
 

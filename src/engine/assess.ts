@@ -1,5 +1,6 @@
 import { LIMITS } from "@/lib/authority";
 import { ACTION_LABEL, money } from "@/lib/format";
+import { limitsBehind, sayLimits, type Limit } from "@/lib/limits";
 import type { Action, Decider } from "@/lib/types";
 import { claimsDecline, evaluateBuilding, FIRED, outcomeOf, yearsBefore, type Outcome, type RuleId } from "./evaluate";
 import { CURRENT_RULES, type Rules } from "./rules";
@@ -27,12 +28,20 @@ export type Gap = {
   sweep: Sweep | null;
 };
 
-export type Check = { rule: RuleId; label: string; status: "clear" | "fired" | "open"; detail: string | null };
+export type Check = {
+  rule: RuleId; label: string;
+  /** "na" means nothing in this file is the kind of thing the rule is about. */
+  status: "clear" | "fired" | "open" | "na";
+  /** What is still open, or why the rule doesn't apply. */
+  detail: string | null;
+  /** The file's own figures against the guide's, where they are known. */
+  limits: Limit[];
+};
 
 export type Assessment = {
   rulesVersion: string;
   /** Null while a blocking gap is open: Iris doesn't guess. */
-  recommendation: { action: Action; route: Decider; reason: string } | null;
+  recommendation: { action: Action; route: Decider; /** The full reason, with every figure. */ reason: string; /** The same without the figures, for where they are listed beside it. */ short: string } | null;
   gaps: Gap[];
   checks: Check[];
   combinations: number;
@@ -257,7 +266,7 @@ export function assess(s: Submission, rules: Rules = CURRENT_RULES): Assessment 
   const final = settledFile ? outcome(first) : null;
   return {
     rulesVersion: rules.version,
-    recommendation: final && { ...final, reason: reasonFor(final, checks, gaps, rules) },
+    recommendation: final && { ...final, ...reasonFor(final, checks, gaps) },
     gaps, checks, capped,
     combinations: capped ? 0 : size,
   };
@@ -306,40 +315,90 @@ const ROLE: Record<Decider, string> = { underwriter: "underwriter", senior: "sen
 function buildChecks(s: Submission, rules: Rules, x: {
   local: { always: number; ever: number }[]; open: Open[]; claims: (from: Map<string, unknown>) => KnownClaim[]; dates: string[]; industryOut: boolean; revenueOut: boolean;
 }): Check[] {
-  const onBuildings = (rule: RuleId, label: string): Check => {
+  const usd = (n: number) => `$${number(n)}`;
+  const at = <V,>(v: Maybe<V>): V | null => (isUnknown(v) ? null : v);
+  const startDate = at(s.startDate);
+  // Building rules skip small buildings, so those never count as something a rule applies to.
+  const big = s.buildings.filter((b) => isUnknown(b.value) || b.value >= rules.ignoreBuildingsUnder);
+
+  /** `about` is the buildings the rule is for. With none, the rule doesn't apply. */
+  const onBuildings = (rule: RuleId, label: string, about: Building[], none: string, limits: (fired: Building[]) => Limit[]): Check => {
     const fired = s.buildings.filter((_, i) => x.local[i].always & FIRED[rule]);
     const could = s.buildings.filter((_, i) => x.local[i].ever & FIRED[rule]);
-    if (fired.length) return { rule, label, status: "fired", detail: names(fired) };
-    return could.length ? { rule, label, status: "open", detail: names(could) } : { rule, label, status: "clear", detail: null };
+    if (fired.length) return { rule, label, status: "fired", detail: null, limits: limits(fired) };
+    if (could.length) return { rule, label, status: "open", detail: names(could), limits: [] };
+    return about.length ? { rule, label, status: "clear", detail: null, limits: limits([]) } : { rule, label, status: "na", detail: none, limits: [] };
   };
-  const simple = (rule: RuleId, label: string, out: boolean, unknown: boolean, detail: string | null): Check =>
-    ({ rule, label, status: out ? "fired" : unknown ? "open" : "clear", detail: out ? detail : null });
+  /** For rules that allow none: how many of the buildings break it. */
+  const count = (name: string, about: Building[], unit: string) => (fired: Building[]): Limit[] => {
+    const actual = `${fired.length} of ${about.length}`;
+    return [{ name, actual: fired.length ? `${actual} (${names(fired)})` : actual, limit: "none", ok: !fired.length, says: `${actual} ${unit}${fired.length ? ` (${names(fired)})` : ""}` }];
+  };
+  const simple = (rule: RuleId, label: string, out: boolean, unknown: boolean, limits: Limit[]): Check =>
+    ({ rule, label, status: out ? "fired" : unknown ? "open" : "clear", detail: null, limits: unknown ? [] : limits });
+
+  const roofs = big.flatMap((b) => { const y = at(b.roofYear); return y === null ? [] : [{ name: b.name, year: y }]; }).sort((a, b) => a.year - b.year);
+  const roofAge = (): Limit[] => {
+    if (!startDate || !roofs.length) return [];
+    const age = Number(startDate.slice(0, 4)) - roofs[0].year;
+    const actual = `${age} ${age === 1 ? "year" : "years"}`;
+    return [{ name: `Oldest roof${s.buildings.length > 1 ? `, ${roofs[0].name}` : ""}`, actual, limit: `${rules.maxRoofAge} years`, ok: age <= rules.maxRoofAge, says: `oldest roof ${actual}${s.buildings.length > 1 ? ` (${roofs[0].name})` : ""}` }];
+  };
+  const warehouses = big.filter((b) => b.warehouse !== false && (isUnknown(b.area) || b.area > rules.warehouseArea));
+  const smaller = big.flatMap((b) => { const a = at(b.area); return b.warehouse === true && a !== null ? [{ name: b.name, area: a }] : []; }).sort((a, b) => b.area - a.area)[0];
+  const old = big.filter((b) => isUnknown(b.built) || b.built < rules.rewiringBefore);
+  const oldest = big.map((b) => at(b.built)).filter((y) => y !== null).sort((a, b) => a - b)[0];
 
   const claimGaps = x.open.filter((g) => g.id.startsWith("claims") || g.id === "startDate");
   const claimSize = claimGaps.reduce((n, g) => n * g.values.length, 1);
   const declines = claimSize > MAX_COMBINATIONS ? [true, false]
     : enumerate(claimGaps, (from) => claimsDecline(x.claims(from), (from.get("startDate") as string | undefined) ?? x.dates[0], rules)).results;
+  const claimLimits = (): Limit[] => {
+    const list = at(s.claims);
+    if (!list || !startDate) return [];
+    const since = yearsBefore(startDate, rules.claims.years);
+    const counted = list.filter((c) => !isUnknown(c.date) && c.date >= since);
+    const paid = counted.reduce((n, c) => n + (at(c.paid) ?? 0), 0);
+    // An unread date or amount means the true figure can only be higher.
+    const dateOpen = list.some((c) => isUnknown(c.date));
+    const paidOpen = dateOpen || counted.some((c) => isUnknown(c.paid));
+    const span = `in ${rules.claims.years} years`;
+    const limit = (name: string, actual: string, max: string, ok: boolean, unsure: boolean, says: string): Limit[] =>
+      (ok && unsure ? [] : [{ name, actual: unsure ? `at least ${actual}` : actual, limit: max, ok, says: unsure ? `at least ${says}` : says }]);
+    return [
+      ...limit(`Claims ${span}`, String(counted.length), String(rules.claims.declineCount - 1), counted.length < rules.claims.declineCount, dateOpen, `${counted.length} ${counted.length === 1 ? "claim" : "claims"} ${span}`),
+      ...limit(`Total paid ${span}`, usd(paid), usd(rules.claims.declinePaidOver), paid <= rules.claims.declinePaidOver, paidOpen, `${usd(paid)} paid ${span}`),
+    ];
+  };
 
+  const industry = at(s.industry);
+  const revenue = at(s.revenue);
+  const inStates = `locations in ${rules.excludedStates.join(" or ")}`;
   return [
-    simple("industry", `Not ${rules.excludedIndustries.slice(0, -1).join(", ")} or ${rules.excludedIndustries.at(-1)}`, x.industryOut, isUnknown(s.industry), isUnknown(s.industry) ? null : s.industry),
-    onBuildings("state", `No locations in ${rules.excludedStates.join(" or ")}`),
-    onBuildings("roof", `Roofs no more than ${rules.maxRoofAge} years old`),
-    onBuildings("sprinklers", `Sprinklers in warehouses over ${number(rules.warehouseArea)} sq ft`),
-    onBuildings("rewiring", `Buildings from before ${rules.rewiringBefore} rewired`),
-    simple("revenue", `General liability: revenue up to ${money(rules.maxRevenue)}`, x.revenueOut, isUnknown(s.revenue), null),
-    simple("claims", `Under ${rules.claims.declineCount} claims and up to ${money(rules.claims.declinePaidOver)} paid in ${rules.claims.years} years`,
-      declines.every(Boolean), declines.some(Boolean), null),
+    simple("industry", `Not ${rules.excludedIndustries.slice(0, -1).join(", ")} or ${rules.excludedIndustries.at(-1)}`, x.industryOut, industry === null,
+      [{ name: "Excluded industry", actual: x.industryOut ? industry! : "none", limit: "none", ok: !x.industryOut, says: x.industryOut ? `excluded industry (${industry})` : "no excluded industry" }]),
+    onBuildings("state", `No ${inStates}`, s.buildings, "", count(`Locations in ${rules.excludedStates.join(" or ")}`, s.buildings, inStates)),
+    onBuildings("roof", `Roofs no more than ${rules.maxRoofAge} years old`, big, `Every building is under ${money(rules.ignoreBuildingsUnder)}`, roofAge),
+    onBuildings("sprinklers", `Sprinklers in warehouses over ${number(rules.warehouseArea)} sq ft`, warehouses,
+      smaller ? `${smaller.name} is ${number(smaller.area)} sq ft` : "No warehouse in this file", count("Large warehouses without sprinklers", warehouses, "large warehouses without sprinklers")),
+    onBuildings("rewiring", `Buildings from before ${rules.rewiringBefore} rewired`, old, oldest ? `Oldest building is from ${oldest}` : `No building from before ${rules.rewiringBefore}`,
+      count(`Buildings from before ${rules.rewiringBefore} not rewired`, old, `buildings from before ${rules.rewiringBefore} not rewired`)),
+    simple("revenue", `General liability: revenue up to ${money(rules.maxRevenue)}`, x.revenueOut, revenue === null,
+      revenue === null ? [] : [{ name: "Annual revenue", actual: usd(revenue), limit: usd(rules.maxRevenue), ok: !x.revenueOut, says: `${usd(revenue)} annual revenue` }]),
+    { ...simple("claims", `Under ${rules.claims.declineCount} claims and up to ${money(rules.claims.declinePaidOver)} paid in ${rules.claims.years} years`, declines.every(Boolean), declines.some(Boolean) && !declines.every(Boolean), []), limits: claimLimits() },
   ];
 }
 
 const names = (list: Building[]) => (list.length > 3 ? `${list.slice(0, 2).map((b) => b.name).join(", ")} and ${list.length - 2} more` : list.map((b) => b.name).join(", "));
 
-function reasonFor(o: Outcome, checks: Check[], gaps: Gap[], rules: Rules): string {
+/** Names the exact limits that failed, and the related ones that passed. */
+function reasonFor(o: Outcome, checks: Check[], gaps: Gap[]): { reason: string; short: string } {
   const minor = gaps.filter((g) => g.result === "non_blocking").length;
   const tail = minor === 0 ? "" : minor === 1 ? " The one missing detail can't change that." : ` The ${minor} missing details can't change that.`;
-  const fired = checks.filter((c) => c.status === "fired");
-  if (o.action === "quote") return `Inside the appetite guide on every rule.${tail}`;
-  const broken = fired.map((c) => `${lowerFirst(c.label)}${c.detail ? ` (${c.detail})` : ""}`).join("; ");
-  if (o.action === "refer") return `Outside the appetite guide, which always means a referral. Not met: ${broken}.${tail}`;
-  return `Over the claims limit: ${rules.claims.declineCount} or more claims, or over ${money(rules.claims.declinePaidOver)} paid, in ${rules.claims.years} years means decline.${tail}`;
+  if (o.action === "quote") { const all = `Inside the appetite guide on every rule that applies.${tail}`; return { reason: all, short: all }; }
+  const { failed, passed } = limitsBehind(checks);
+  const lead = o.action === "refer" ? "Outside the appetite guide, which always means a referral." : `Over ${failed.length > 1 ? "both claims limits" : "a claims limit"}, which means decline.`;
+  // A rule can fail for certain while its figures are still unread, so fall back to its name.
+  const what = failed.length ? sayLimits(failed) : checks.filter((c) => c.status === "fired").map((c) => lowerFirst(c.label)).join("; ");
+  return { short: `${lead}${tail}`, reason: `${lead} Failed: ${what}.${passed.length ? ` Related limits passed: ${sayLimits(passed)}.` : ""}${tail}` };
 }

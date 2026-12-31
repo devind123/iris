@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { finished, runCase, type Host } from "@/agents/case-agent";
+import { repeatedCause } from "@/agents/helpers";
 import { settleFact } from "@/agents/settle";
 import { assess } from "@/engine/assess";
 import { MISSING, type Building, type Submission } from "@/engine/submission";
@@ -159,5 +160,20 @@ describe("when the broker replies", () => {
   });
   it("still understands a plain answer when the models are down", async () => {
     expect((await reply("2016", null)).status()).toBe("ready");
+  });
+});
+
+describe("the pattern in the brief", () => {
+  const claims = [["2022-06-08", 84_200, "Refrigeration failure, spoiled stock"], ["2023-02-17", 61_500, "Ammonia leak, clean-up"], ["2024-08-11", 102_300, "Refrigeration failure, spoiled stock"]]
+    .map(([date, paid, cause], i) => ({ id: `claim${i + 1}`, date, paid, cause }) as { id: string; date: string; paid: number; cause: string });
+  const d: CaseData = { ...start({}, { claims }), sources: Object.fromEntries(claims.map((c, i) => [`claims.${c.id}.paid`, { doc: "claims", key: `1:${i}`, where: "Claims.pdf, page 1" }])) };
+  it("counts and adds up in code, and points at every row", () => expect(repeatedCause(d, "Refrigeration failure, spoiled stock")).toEqual({
+    text: "Refrigeration failure is a repeated cause of loss: 2 of the 3 claims and $186,500 of the $248,000 paid (75%), in 2022 and 2024.",
+    sources: [{ doc: "claims", key: "1:0", also: ["1:2"], where: "Claims.pdf, 2 places" }],
+  }));
+  it.each([null, "", "Poor maintenance", "Ammonia leak", "Refrigeration failure 9 times"])("is left out when the documents don't show it: %s", (theme) => expect(repeatedCause(d, theme)).toBeNull());
+  it("leaves the money out when an amount wasn't read", () => {
+    const unread = { ...d, submission: { ...d.submission!, claims: [{ ...claims[0], paid: { unknown: "uncertain" as const } }, claims[1], claims[2]] } };
+    expect(repeatedCause(unread, "Refrigeration failure")!.text).toBe("Refrigeration failure is a repeated cause of loss: 2 of the 3 claims, in 2022 and 2024.");
   });
 });

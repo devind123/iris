@@ -27,7 +27,7 @@ export type Building = {
   rewired: Maybe<boolean>;
 };
 
-export type Claim = { id: string; date: Maybe<string>; paid: Maybe<number> };
+export type Claim = { id: string; date: Maybe<string>; paid: Maybe<number>; /** What happened, as printed. No rule uses it. */ cause?: string };
 
 /** The facts the rules look at. Dates are ISO days, money is US dollars. */
 export type Submission = {

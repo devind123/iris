@@ -44,6 +44,13 @@ const PIKE = { firm: "Pike and Lowe", contact: "Carla Pike", email: "carla@pikea
 const CARROW = { firm: "Carrow Partners", contact: "Ellis Warde", email: "ellis.warde@carrow.example", phone: "(312) 555-0109" };
 const WESTMERE = { firm: "Westmere Insurance", contact: "Toni Vance", email: "tvance@westmere.example", phone: "(813) 555-0136" };
 
+/* The insurers that issued the claims histories. All invented. */
+const BRACKWATER = { name: "Brackwater Mutual Insurance", line: "Claims Records Department", address: "1180 Ferry Landing Road, Suite 400, Evansville, IN 47708", phone: "(812) 555-0164", font: "Georgia, serif", accent: "#1f4e5f" };
+const QUILLHAVEN = { name: "Quillhaven Casualty Company", line: "Policyholder Services", address: "77 Assembly Square, Rockford, IL 61101", phone: "(815) 555-0127", font: "Helvetica, Arial, sans-serif", accent: "#6b2737" };
+const OSTERVALE = { name: "Ostervale Property and Casualty", line: "Loss Run Desk", address: "2600 Granary Street, Dubuque, IA 52001", phone: "(563) 555-0182", font: "'Times New Roman', serif", accent: "#2f3e6e" };
+const INSURER = { halden: OSTERVALE, orchard: BRACKWATER, pike: QUILLHAVEN, carrow: BRACKWATER, westmere: QUILLHAVEN };
+export const insurerOf = (s: Sample) => INSURER[s.style];
+
 /* 140 small cafes with a fixed pattern, so the file is the same every time. */
 const TOWNS: [string, string][] = [
   ["Columbus", "OH"], ["Cincinnati", "OH"], ["Cleveland", "OH"], ["Indianapolis", "IN"], ["Fort Wayne", "IN"], ["Louisville", "KY"], ["Lexington", "KY"],

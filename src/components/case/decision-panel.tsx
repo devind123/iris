@@ -46,9 +46,9 @@ export function DecisionPanel({ file, role, next: nextFile }: { file: CaseFile; 
   });
 
   return (
-    <div className="border-t bg-paper p-5">
+    <section className="rounded-xl bg-white p-5 shadow-lift">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4">
-        <h3 className="font-semibold tracking-[-0.01em]">{decided ? "Decision" : mine ? "Your decision" : `${PEOPLE[file.route].name}'s decision`}</h3>
+        <h2 className="text-[17px] font-semibold tracking-[-0.015em]">{decided ? "Decision" : mine ? "Your decision" : `${PEOPLE[file.route].name}'s decision`}</h2>
         <p className="text-sm text-soft">{decided ? `${decided.by}, ${PEOPLE[decided.role].title.toLowerCase()}` : mine ? "Choose one, then say why" : PEOPLE[file.route].title}</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-3" role="group" aria-label="Decision">
@@ -105,6 +105,6 @@ export function DecisionPanel({ file, role, next: nextFile }: { file: CaseFile; 
           <Button variant="outline" disabled={pending} onClick={() => start(() => switchRole(file.route))}>View as {PEOPLE[file.route].name}</Button>
         </div>
       ) : null}
-    </div>
+    </section>
   );
 }

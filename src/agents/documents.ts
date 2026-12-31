@@ -16,6 +16,11 @@ export type ReadDoc = { id: string; name: string } & (
   | { kind: "unreadable"; reason: string }
 );
 
+/** The broker's email as numbered lines, so it can be a source like any attachment. */
+export const mailDoc = (email: { subject: string; body: string }) => ({
+  id: "email", name: "Email", kind: "text" as const, pages: 0, lines: [`Subject: ${email.subject}`, ...email.body.split("\n")].flatMap((text, i): Line[] => (text.trim() ? [{ n: i + 1, text }] : [])),
+});
+
 const MAX_PAGES = 30;
 const slug = (name: string, i: number) => name.toLowerCase().replace(/\.[a-z]+$/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || `doc-${i + 1}`;
 
@@ -46,7 +51,8 @@ async function readPdf(bytes: Uint8Array) {
       const size = item.height || Math.abs(item.transform[3]);
       return [{ text: item.str.trim(), x: item.transform[4], top: height - item.transform[5] - size, w: item.width, h: size }];
     });
-    // Words that share a height on the page are one line; wide gaps are table columns.
+    // Words that share a height on the page are one line; wide gaps are table columns,
+    // and pieces that touch are one word, split by a joined letter such as "fi".
     const rows: (typeof words)[] = [];
     for (const word of words.sort((a, b) => a.top - b.top || a.x - b.x)) {
       const row = rows.find((r) => Math.abs(r[0].top + r[0].h / 2 - (word.top + word.h / 2)) < Math.max(3, word.h * 0.4));
@@ -54,7 +60,7 @@ async function readPdf(bytes: Uint8Array) {
     }
     for (const row of rows) {
       row.sort((a, b) => a.x - b.x);
-      const text = row.reduce((s, w, i) => (i === 0 ? w.text : `${s}${w.x - (row[i - 1].x + row[i - 1].w) > 9 ? " | " : " "}${w.text}`), "");
+      const text = row.reduce((s, w, i) => (i === 0 ? w.text : `${s}${w.x - (row[i - 1].x + row[i - 1].w) > 9 ? " | " : w.x - (row[i - 1].x + row[i - 1].w) < 0.8 ? "" : " "}${w.text}`), "");
       const x = row[0].x;
       const top = Math.min(...row.map((w) => w.top));
       const right = Math.max(...row.map((w) => w.x + w.w));
@@ -108,7 +114,7 @@ async function readSheet(bytes: Uint8Array) {
 }
 
 export async function readDocuments(files: Attachment[]): Promise<ReadDoc[]> {
-  const used = new Set<string>();
+  const used = new Set<string>(["email"]); // the email has its own place among the documents
   return Promise.all(files.map(async (file, i): Promise<ReadDoc> => {
     let id = slug(file.name, i);
     if (used.has(id)) id = `${id}-${i + 1}`;

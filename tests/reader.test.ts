@@ -106,6 +106,11 @@ describe("documents that disagree", () => {
     expect(assess(submission).recommendation).toBeNull();
     expect(discrepancies).toHaveLength(1);
   });
+  it.each([["Year established | 1975", 1990], ["Our main building dates from 1975", { unknown: "conflict" }]])("tells the age of the business from the age of a building: %s", async (line, built) => {
+    ask.mockResolvedValue(answer({ buildings: [main], remarks: [{ about: "built", building: null, raw: "1975", meaning: "1975", at: "note:1" }] }));
+    const got = (await read([form, text("note", line)])).submission.buildings[0].built;
+    if (typeof built === "number") expect(got).toBe(built); else expect(got).toMatchObject(built);
+  });
   it("uses the claims history when the broker says there were no losses", async () => {
     ask.mockResolvedValue(answer({ buildings: [main], claims: { historyAttached: true, rows: Array.from({ length: 5 }, (_, i) => ({ date: "June 1, 2024", paid: "$100", at: `history:${i + 1}` })) }, remarks: [{ about: "claims", building: null, raw: "no losses", meaning: "none", at: "note:1" }] }));
     const r = await read([form, text("history", ...Array(5).fill("June 1, 2024 | Leak | $100")), text("note", "A great account with no losses")]);
@@ -152,5 +157,27 @@ describe("opening files", () => {
   it("reports damaged and unsupported files instead of failing", async () => {
     const docs = await readDocuments([{ name: "a.pdf", bytes: new Uint8Array([1, 2, 3]) }, { name: "b.xlsx", bytes: new Uint8Array([1]) }, { name: "c.docx", bytes: new Uint8Array([1]) }]);
     expect(docs.map((d) => d.kind)).toEqual(["unreadable", "unreadable", "unreadable"]);
+  });
+});
+
+describe("when two sources disagree", () => {
+  const history = text("history", "Northfield Example Insurance", "May 1, 2024 | Burst pipe | $10,000", "June 1, 2025 | Burst pipe | $20,000");
+  const rows = [{ date: "May 1, 2024", paid: "$10,000", cause: "Burst pipe", at: "history:2" }, { date: "June 1, 2025", paid: "$20,000", cause: "Burst tank", at: "history:3" }];
+  const remarks = [{ about: "claims", building: null, raw: "No losses", meaning: "none", at: "form:5" }];
+  const said = text("form", ...["Insured | Acme", "Start | March 1, 2027", "Revenue | $5,000,000", "x", "No losses"]);
+  const readWith = async (issuer: object | null) => { ask.mockResolvedValue(answer({ remarks, claims: { historyAttached: true, issuer, rows } })); return read([said, history]); };
+  it("says why the claims history is trusted, and points at both sources and every row", async () => {
+    const r = await readWith({ raw: "Northfield Example Insurance", at: "history:1" });
+    expect(r.discrepancies[0].why).toContain("issued by Northfield Example Insurance, the insurer that paid");
+    expect(r.discrepancies[0].sources).toEqual([{ doc: "form", line: 5 }, { doc: "history", line: 2 }, { doc: "history", line: 3 }]);
+  });
+  it("never names an insurer the document doesn't", async () => {
+    const { why } = (await readWith({ raw: "Made Up Mutual", at: "history:1" })).discrepancies[0];
+    expect(why).not.toContain("Made Up");
+    expect(why).toContain("lists each claim with its date and amount");
+  });
+  it("keeps a cause only when it is printed on that claim's line", async () => {
+    const { claims } = (await readWith(null)).submission;
+    expect((claims as { cause?: string }[]).map((c) => c.cause)).toEqual(["Burst pipe", undefined]);
   });
 });

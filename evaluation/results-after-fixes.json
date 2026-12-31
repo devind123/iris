@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-29T20:27:19.559Z",
+  "at": "2026-12-31T06:46:28.231Z",
   "results": [
     {
       "number": 1,
@@ -16,8 +16,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1202,
-      "seconds": 7.3
+      "tokens": 1221,
+      "seconds": 9.5
     },
     {
       "number": 2,
@@ -31,8 +31,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1211,
-      "seconds": 4.8
+      "tokens": 1241,
+      "seconds": 7.7
     },
     {
       "number": 3,
@@ -46,10 +46,10 @@
         "The schedule gives values in thousands of dollars. Iris converted them."
       ],
       "instructionsFound": 0,
-      "calls": 2,
-      "failedCalls": 1,
-      "tokens": 981,
-      "seconds": 3.4
+      "calls": 1,
+      "failedCalls": 0,
+      "tokens": 935,
+      "seconds": 7.2
     },
     {
       "number": 4,
@@ -65,8 +65,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1024,
-      "seconds": 6.9
+      "tokens": 1043,
+      "seconds": 6.8
     },
     {
       "number": 5,
@@ -80,8 +80,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 2157,
-      "seconds": 10.7
+      "tokens": 1007,
+      "seconds": 6.5
     },
     {
       "number": 6,
@@ -95,8 +95,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1022,
-      "seconds": 12.9
+      "tokens": 1037,
+      "seconds": 4.4
     },
     {
       "number": 7,
@@ -110,8 +110,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1272,
-      "seconds": 10.2
+      "tokens": 1325,
+      "seconds": 3.9
     },
     {
       "number": 8,
@@ -125,23 +125,26 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1023,
-      "seconds": 12.6
+      "tokens": 1044,
+      "seconds": 4.1
     },
     {
       "number": 9,
       "insured": "Ibsen Eye Clinic PLLC (Old building, rewired)",
       "fields": 14,
-      "wrong": [],
-      "got": "quote by underwriter",
+      "wrong": [
+        "location 1 state: got {\"unknown\":\"uncertain\"}, want \"VA\"",
+        "location 1 area: got {\"unknown\":\"uncertain\"}, want 12700"
+      ],
+      "got": "holds for State",
       "want": "quote by underwriter",
-      "right": true,
+      "right": false,
       "discrepancies": [],
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1045,
-      "seconds": 11.1
+      "tokens": 982,
+      "seconds": 3.5
     },
     {
       "number": 10,
@@ -153,10 +156,10 @@
       "right": true,
       "discrepancies": [],
       "instructionsFound": 0,
-      "calls": 2,
-      "failedCalls": 1,
-      "tokens": 1001,
-      "seconds": 11
+      "calls": 1,
+      "failedCalls": 0,
+      "tokens": 939,
+      "seconds": 4.8
     },
     {
       "number": 11,
@@ -168,10 +171,10 @@
       "right": true,
       "discrepancies": [],
       "instructionsFound": 0,
-      "calls": 2,
-      "failedCalls": 1,
-      "tokens": 1239,
-      "seconds": 10.4
+      "calls": 1,
+      "failedCalls": 0,
+      "tokens": 1036,
+      "seconds": 7.6
     },
     {
       "number": 12,
@@ -183,10 +186,10 @@
       "right": true,
       "discrepancies": [],
       "instructionsFound": 0,
-      "calls": 1,
-      "failedCalls": 0,
-      "tokens": 1167,
-      "seconds": 4.4
+      "calls": 2,
+      "failedCalls": 1,
+      "tokens": 1183,
+      "seconds": 9.2
     },
     {
       "number": 13,
@@ -202,8 +205,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1021,
-      "seconds": 8.3
+      "tokens": 1039,
+      "seconds": 3.7
     },
     {
       "number": 14,
@@ -217,8 +220,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1136,
-      "seconds": 9.4
+      "tokens": 1152,
+      "seconds": 3.1
     },
     {
       "number": 15,
@@ -232,8 +235,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 836,
-      "seconds": 7.3
+      "tokens": 845,
+      "seconds": 1.2
     },
     {
       "number": 16,
@@ -245,10 +248,10 @@
       "right": true,
       "discrepancies": [],
       "instructionsFound": 0,
-      "calls": 1,
-      "failedCalls": 0,
-      "tokens": 1185,
-      "seconds": 6.7
+      "calls": 2,
+      "failedCalls": 1,
+      "tokens": 1203,
+      "seconds": 2.4
     },
     {
       "number": 17,
@@ -264,8 +267,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 930,
-      "seconds": 9
+      "tokens": 948,
+      "seconds": 4.2
     },
     {
       "number": 18,
@@ -279,8 +282,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 1023,
-      "seconds": 9.9
+      "tokens": 1041,
+      "seconds": 3.8
     },
     {
       "number": 19,
@@ -294,8 +297,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 813,
-      "seconds": 7.3
+      "tokens": 820,
+      "seconds": 4.7
     },
     {
       "number": 20,
@@ -309,8 +312,8 @@
       "instructionsFound": 0,
       "calls": 1,
       "failedCalls": 0,
-      "tokens": 871,
-      "seconds": 8.3
+      "tokens": 889,
+      "seconds": 4.2
     }
   ]
 }

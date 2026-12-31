@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/case/print-button";
+import type { Check } from "@/engine/assess";
 import { ACTION_LABEL, day, money, time } from "@/lib/format";
+import { sayLimits } from "@/lib/limits";
 import { PEOPLE } from "@/lib/people";
 import { session } from "@/server/session";
 
@@ -14,7 +16,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `Case record, ${(await store.getCase(workspace, id))?.data.insured ?? "not found"}` };
 }
 
+/** Each rule's result with its figures. A failed rule can still have a limit that passed. */
+function result(c: Check) {
+  const say = (ok: boolean) => sayLimits(c.limits.filter((l) => l.ok === ok));
+  const failed = say(false);
+  const passed = say(true);
+  if (c.status !== "fired") return `${RULE[c.status]}${passed || c.detail ? `: ${passed || c.detail}` : ""}`;
+  return `Failed${failed ? `: ${failed}` : ""}${passed ? `. Passed: ${passed}` : ""}`;
+}
+
 const STATUS = { matched: "Matches the document", confirmed: "Confirmed by a person", unverified: "Unverified", missing: "Missing" };
+const RULE = { clear: "Passed", fired: "Failed", open: "Not known", na: "Doesn't apply" };
 const RESULT = { blocking: "Held the file", non_blocking: "Asked for, held nothing up", not_needed: "Not needed" };
 
 /** The whole case on paper, for a regulator or internal audit. */
@@ -46,7 +58,7 @@ export default async function PrintPage({ params }: Props) {
             <p className="mt-1 text-soft">Worked out by rules in code, not by AI. Appetite guide version {a.rulesVersion}, written for this demo.</p>
           </Part>
           <Part title="Rules checked">
-            <Table head={["Rule", "Result"]} rows={a.checks.map((c) => [c.label, `${c.status === "clear" ? "Met" : c.status === "fired" ? "Not met" : "Not known"}${c.detail ? `: ${c.detail}` : ""}`])} />
+            <Table head={["Rule", "Result"]} rows={a.checks.map((c) => [c.label, result(c)])} />
           </Part>
           <Part title="Missing or unclear details, and whether they mattered">
             {a.gaps.length ? <Table head={["Detail", "Result", "What the test found"]} rows={a.gaps.map((g) => [`${g.field}${g.subject ? `, ${g.subject}` : ""}`, RESULT[g.result], g.finding])} /> : <p>None.</p>}
@@ -54,7 +66,7 @@ export default async function PrintPage({ params }: Props) {
           <Part title="Information used">
             <Table head={["Field", "Value", "Status", "Source"]} rows={data.entry.map((f) => [f.label, f.value ?? "Not known", STATUS[f.status], f.source?.where ?? ""])} />
             {Object.entries(data.settled).length ? <p className="mt-2 text-soft">Settled by people: {Object.entries(data.settled).map(([gap, how]) => `${gap.split(".").at(-1)} (${how})`).join(", ")}.</p> : null}
-            {data.notices.length ? <ul className="mt-3 list-disc pl-5">{data.notices.map((n) => <li key={n.text}>{n.text}</li>)}</ul> : null}
+            {data.notices.length || data.insight ? <ul className="mt-3 list-disc pl-5">{[...(data.insight ? [{ ...data.insight, why: null }] : []), ...data.notices].map((n) => <li key={n.text}>{n.text} {n.why} {n.sources.length ? `(${n.sources.map((x) => x.where).join("; ")})` : ""}</li>)}</ul> : null}
           </Part>
         </>
       ) : null}

@@ -1,10 +1,11 @@
 /* Turns samples/definitions.ts into the PDFs and spreadsheets a broker would send.
-   Run with: pnpm samples */
+   Run with: pnpm samples
+   Add "claims" to rewrite only the claims histories and leave every other file as it is. */
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import ExcelJS from "exceljs";
 import { chromium, type Page } from "playwright";
-import { PROPERTY_RECORDS, SAMPLES, type Row, type Sample } from "../samples/definitions.ts";
+import { insurerOf, PROPERTY_RECORDS, SAMPLES, type Row, type Sample } from "../samples/definitions.ts";
 
 const OUT = join(import.meta.dirname, "../samples/files");
 const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
@@ -51,13 +52,21 @@ function application(s: Sample) {
   <h2>Declaration</h2><p>The applicant confirms that the information given is true to the best of their knowledge.</p><p>Signed for ${esc(s.insured)}: <i>on file with the broker</i></p>`);
 }
 
+/** The current insurer's own document, so it carries that insurer's letterhead, never the broker's. */
 function losses(s: Sample) {
-  const st = STYLES[s.style];
+  const by = insurerOf(s);
   const total = s.losses.reduce((n, l) => n + l.paid, 0);
-  const rows = s.losses.map((l) => `<tr><td>${st.date(l.date)}</td><td>${esc(l.cause)}</td><td>${l.status}</td><td>${usd(l.paid)}</td><td>$0</td></tr>`).join("");
-  return page(s, "Claims history, last five years", `<p>${esc(s.insured)}. Issued by the current insurer. Valued as of December 1, 2026.</p>${s.losses.length
+  const rows = s.losses.map((l) => `<tr><td>${long(l.date)}</td><td>${esc(l.cause)}</td><td>${l.status}</td><td>${usd(l.paid)}</td><td>$0</td></tr>`).join("");
+  return `<!doctype html><meta charset="utf-8"><style>
+    @page{size:Letter;margin:0} *{box-sizing:border-box} body{margin:0;font:12.5px/1.5 ${by.font};color:#1a1a1a}
+    header{display:flex;align-items:center;gap:16px;padding:34px 60px 20px;border-top:10px solid ${by.accent};border-bottom:1px solid ${by.accent}}
+    .m{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:${by.accent};color:#fff;font-size:23px} header b{display:block;font-size:20px;line-height:1.25;color:${by.accent}} header small{font-size:10.5px;color:#555}
+    address{margin-left:auto;text-align:right;font-style:normal;font-size:10.5px;color:#555} main{padding:28px 60px} h1{font-size:17px;margin:0 0 12px;font-weight:600} p{margin:0 0 16px}
+    table{width:100%;border-collapse:collapse} td,th{border:1px solid #bbb;padding:6px 8px;text-align:left;font-weight:400} th{background:#f0f0f0} footer{position:fixed;bottom:28px;left:60px;right:60px;font-size:9px;color:#777}
+  </style><header><span class="m">${by.name[0]}</span><div><b>${by.name}</b><small>${by.line}</small></div><address>${by.address.replace(", ", "<br>")}<br>${by.phone}</address></header>
+  <main><h1>Claims history, last five years</h1><p>Policyholder: ${esc(s.insured)}<br>Issued by ${by.name}, the current insurer. Valued as of December 1, 2026.</p>${s.losses.length
     ? `<table><tr><th>Date of loss</th><th>Cause</th><th>Status</th><th>Total paid</th><th>Reserve</th></tr>${rows}<tr><td colspan="3">Total, ${s.losses.length} ${s.losses.length === 1 ? "claim" : "claims"}</td><td>${usd(total)}</td><td>$0</td></tr></table>`
-    : "<p><b>No claims reported in this period.</b></p>"}`);
+    : "<p><b>No claims reported in this period.</b></p>"}</main><footer>Fictional insurer and fictional document, made for a product demonstration.</footer>`;
 }
 
 const letter = (s: Sample) => page(s, `Re: ${s.insured}`, `<p>To the underwriting team, Tarnfield Commercial Insurance</p>${s.note!.map((p) => `<p>${esc(p)}</p>`).join("")}<p>Kind regards,<br>${esc(s.broker.contact)}</p>${
@@ -141,8 +150,15 @@ async function scan(p: Page, s: Sample, path: string) {
 
 /* ---------- write everything ---------- */
 
-rmSync(OUT, { recursive: true, force: true });
 const browser = await chromium.launch();
+if (process.argv[2] === "claims") {
+  const p = await browser.newPage();
+  for (const s of SAMPLES) { await p.setContent(losses(s)); await p.pdf({ path: join(OUT, s.id, "Claims history.pdf"), format: "Letter", printBackground: true }); }
+  await browser.close();
+  console.log(`Wrote ${SAMPLES.length} claims histories`);
+  process.exit(0);
+}
+rmSync(OUT, { recursive: true, force: true });
 await Promise.all(SAMPLES.map(async (s) => {
   const dir = join(OUT, s.id);
   mkdirSync(dir, { recursive: true });

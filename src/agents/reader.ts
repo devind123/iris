@@ -2,7 +2,7 @@ import type { ModelMessage } from "ai";
 import { z } from "zod";
 import { CURRENT_RULES } from "@/engine/rules";
 import { isUnknown, MISSING, type Building, type Claim, type Maybe, type Submission } from "@/engine/submission";
-import type { Box, Line, ReadDoc } from "./documents";
+import { mailDoc, type Box, type Line, type ReadDoc } from "./documents";
 import { ask, PRIMARY, SECOND, type Trace } from "./models";
 
 /* The document reader. The model finds values and says where they are. Code
@@ -13,7 +13,8 @@ import { ask, PRIMARY, SECOND, type Trace } from "./models";
 const toRewired = (raw: string) => toYes(raw) ?? (toYear(raw) !== null ? true : null);
 
 export type Source = { doc: string; line: number; column?: string; box?: Box };
-export type Discrepancy = { about: string; text: string; sources: Source[] };
+/** `why` says which source Iris trusts, and the reason, when two disagree. */
+export type Discrepancy = { about: string; text: string; why?: string; gap?: string; sources: Source[] };
 export type Reading = {
   submission: Submission;
   business: string | null;
@@ -44,7 +45,8 @@ const Common = z.object({
   industry: z.enum([...CURRENT_RULES.excludedIndustries, "none of these", "unclear"]).describe("What the business itself does"),
   claims: z.object({
     historyAttached: z.boolean().describe("True only if a claims or loss history document is attached, even one that lists no claims"),
-    rows: z.array(z.object({ date: z.string(), paid: z.string(), at })).describe("One per claim in that document, without the total row"),
+    issuer: found.describe("The insurance company that issued that document, from its letterhead or text. Null if it isn't named."),
+    rows: z.array(z.object({ date: z.string(), paid: z.string(), cause: z.string().nullable().describe("The cause or description, exactly as printed"), at })).describe("One per claim in that document, without the total row"),
   }),
   remarks: z.array(z.object({
     about: z.enum(["claims", "sprinklers", "built", "roofYear", "area", "value", "rewired"]),
@@ -147,7 +149,7 @@ async function readScan(doc: Extract<ReadDoc, { kind: "scan" }>, trace: Trace) {
 
 export async function readSubmission(input: { received: string; email: { from: string; subject: string; body: string }; docs: ReadDoc[]; trace: Trace }): Promise<Reading> {
   const { docs, trace, email, received } = input;
-  const mail: ReadDoc = { id: "email", name: "Email", kind: "text", pages: 0, lines: [`Subject: ${email.subject}`, ...email.body.split("\n")].flatMap((text, i) => (text.trim() ? [{ n: i + 1, text }] : [])) };
+  const mail: ReadDoc = mailDoc(email);
   const all = [mail, ...docs];
   const scans = docs.filter((d) => d.kind === "scan");
   const [x, ...scanned] = await Promise.all([
@@ -206,7 +208,8 @@ export async function readSubmission(input: { received: string; email: { from: s
   // A letter that only mentions the building in the scan is not a second building.
   const onPages = fromPages({ ...x, buildings: x.buildings.filter((b) => b.value || !fromScans.length) }, verifiedCell, rowOf, reading);
   const buildings = [...fromSheet(x, all, reading), ...onPages, ...fromScans];
-  applyRemarks({ ...x, remarks: [...x.remarks, ...overlooked(x, all)] }, buildings, verified, reading);
+  applyRemarks({ ...x, remarks: [...x.remarks, ...overlooked(x, all)] }, buildings, verified, reading, (y) => `the ${(all.find((d) => d.id === y.doc)?.name ?? "document").replace(/\.\w+$/, "").toLowerCase()}`,
+    (y) => { const d = all.find((z) => z.id === y.doc); return (d && "lines" in d && d.lines.find((l) => l.n === y.line)?.text) || ""; });
 
   const business = field("business", x.business, String);
   reading.business = isUnknown(business) ? null : business;
@@ -224,7 +227,8 @@ export async function readSubmission(input: { received: string; email: { from: s
       const paid = verified(r.paid, r.at);
       if (date) sources[`claims.claim${i + 1}.date`] = date;
       if (paid) sources[`claims.claim${i + 1}.paid`] = paid;
-      return { id: `claim${i + 1}`, date: (date && toDay(r.date)) || { unknown: "uncertain" }, paid: (paid ? toNumber(r.paid) : null) ?? { unknown: "uncertain" } };
+      const cause = r.cause && verified(r.cause, r.at) ? r.cause.trim() : undefined;
+      return { id: `claim${i + 1}`, ...(cause ? { cause } : {}), date: (date && toDay(r.date)) || { unknown: "uncertain" }, paid: (paid ? toNumber(r.paid) : null) ?? { unknown: "uncertain" } };
     }),
   };
   return reading;
@@ -289,7 +293,9 @@ function fromSheet(x: Extraction, docs: ReadDoc[], reading: Reading): Building[]
   const stated = total && c.value ? toValue(total[1][c.value.toUpperCase()] ?? "") : null;
   if (unit > 1) reading.discrepancies.push({ about: "Units", text: `The schedule gives values in ${unit === 1000 ? "thousands" : "millions"} of dollars. Iris converted them.`, sources: c.value ? [{ doc: doc.id, line: s.headerLine, column: c.value.toUpperCase() }] : [] });
   if (total && stated !== null && stated !== sum && !doubtful) {
-    reading.discrepancies.push({ about: "Total insured value", text: `The schedule states a total of $${stated.toLocaleString("en-US")}, but its locations add up to $${sum.toLocaleString("en-US")}.`, sources: [{ doc: doc.id, line: total[0], column: c.value!.toUpperCase() }] });
+    reading.discrepancies.push({ about: "Total insured value", text: `The schedule states a total of $${stated.toLocaleString("en-US")}, but its locations add up to $${sum.toLocaleString("en-US")}.`,
+      why: "Iris uses the locations, because each value is listed and can be checked. The stated total is only a sum.",
+      sources: [{ doc: doc.id, line: total[0], column: c.value!.toUpperCase() }, ...out.flatMap((b) => reading.sources[`buildings.${b.id}.value`] ?? [])] });
   }
   return out;
 }
@@ -351,6 +357,8 @@ function fromScan(doc: ReadDoc, { first, second }: ScanRead, reading: Reading): 
   });
 }
 
+/** The year a business started says nothing about its building. */
+const FOUNDED = /\b(est|estd|established|founded|incorporated|formed|in business|trading|ownership)\b/i;
 const NO_SPRINKLERS = /\b(no|not|without|non|un)[\s-]*(automatic\s*)?sprinkler|sprinkler(s|ed)?\s*(system)?\s*[|:?]*\s*(no|none)\b/i;
 const HAS_SPRINKLERS = /(fully|wholly)[\s-]*sprinkler|sprinklered\s+throughout|sprinkler(s|ed)?\s*(system)?\s*[|:?]*\s*(yes|throughout|fitted|installed)\b/i;
 
@@ -366,15 +374,25 @@ function overlooked(x: Extraction, docs: ReadDoc[]): Extraction["remarks"] {
   })));
 }
 
+const LABEL = { sprinklers: "sprinklers", built: "build year", roofYear: "roof year", area: "floor area", value: "insured value", rewired: "rewiring" } as const;
+
 /** Compares what the form, note and email say with the schedule and the claims history. */
-function applyRemarks(x: Extraction, buildings: Building[], verified: (raw: string, ref: string) => Source | null, reading: Reading) {
+function applyRemarks(x: Extraction, buildings: Building[], verified: (raw: string, ref: string) => Source | null, reading: Reading, nameOf: (s: Source) => string, textOf: (s: Source) => string) {
   for (const r of x.remarks) {
     const source = verified(r.raw, r.at);
     if (!source || source.doc === x.schedule?.document) continue;
+    if (r.about === "built" && FOUNDED.test(`${r.raw} ${textOf(source)}`)) continue;
     if (r.about === "claims") {
       if (/^(no|none|0|zero|nil|clean)\b/i.test(r.meaning) && x.claims.rows.length && !reading.discrepancies.some((d) => d.about === "Claims")) {
-        const first = verified(x.claims.rows[0].paid, x.claims.rows[0].at);
-        reading.discrepancies.push({ about: "Claims", text: `The broker writes "${r.raw}", but the claims history lists ${x.claims.rows.length}. Iris uses the claims history.`, sources: [source, ...(first ? [first] : [])] });
+        const rows = x.claims.rows.flatMap((c) => verified(c.paid, c.at) ?? []);
+        const { issuer } = x.claims;
+        const by = issuer && verified(issuer.raw, issuer.at) ? issuer.raw.trim() : null;
+        const n = x.claims.rows.length;
+        reading.discrepancies.push({
+          about: "Claims", text: `The broker writes "${r.raw.replace(/\.$/, "")}", but the claims history lists ${n} ${n === 1 ? "claim" : "claims"}.`,
+          why: `Iris trusts the claims history, because ${by ? `it was issued by ${by}, the insurer that paid the claims` : "it lists each claim with its date and amount"}. The broker's line is a summary with nothing behind it.`,
+          sources: [source, ...rows],
+        });
       }
       continue;
     }
@@ -396,7 +414,10 @@ function applyRemarks(x: Extraction, buildings: Building[], verified: (raw: stri
     } else if (now !== said) {
       const before = reading.sources[id];
       Object.assign(b, { [r.about]: { unknown: "conflict", readings: [now, said], evidence: "two documents that disagree" } });
-      reading.discrepancies.push({ about: r.about, text: `"${r.raw}" doesn't match the schedule.`, sources: [source, ...(before ? [before] : [])] });
+      reading.discrepancies.push({ about: r.about, gap: id,
+        text: `${nameOf(source).replace("the", "The")} says "${r.raw}", but ${before ? nameOf(before) : "the schedule"} says ${typeof now === "boolean" ? (now ? "yes" : "no") : now} for ${LABEL[r.about]}.`,
+        why: "Iris trusts neither, because both came from the broker and nothing in the file shows which is right. Someone has to confirm it.",
+        sources: [source, ...(before ? [before] : [])] });
     }
   }
 }

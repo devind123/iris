@@ -7,11 +7,17 @@ export type Decider = "underwriter" | "senior" | "cuo";
 export type Action = "quote" | "decline" | "refer";
 
 /** Points at one value inside one document. A sheet key is "row.column"; a page key is "page:x,y,w,h" in percent. */
-export type SourceRef = { doc: string; key: string; where: string };
+export type SourceRef = { doc: string; key: string; where: string; /** More places in the same document, when a fact comes from several rows. */ also?: string[] };
+
+/** Something the person deciding should know. `why` explains which source was trusted when two disagree. */
+export type Notice = { text: string; why: string | null; sources: SourceRef[]; /** The gap it is about, if any. */ gap: string | null };
+/** A pattern across the facts. The words come from the documents and the totals from code. */
+export type Insight = { text: string; sources: SourceRef[] };
 
 export type Doc = { id: string; name: string } & (
   | { kind: "pages"; pages: number; scan: boolean }
   | { kind: "sheet"; columns: string[]; rows: { key: string; cells: string[] }[] }
+  | { kind: "email"; lines: { key: string; text: string }[] }
   | { kind: "unreadable"; reason: string }
 );
 
@@ -57,7 +63,9 @@ export type CaseData = {
   facts: Fact[];
   entry: EntryField[];
   documents: Doc[];
-  notices: { text: string; source: SourceRef | null }[];
+  notices: Notice[];
+  /** Null when the brief writer found no pattern. */
+  insight: Insight | null;
   lookups: Lookup[];
   tasks: Task[];
   /** A broker request waiting for an assistant to approve it. */

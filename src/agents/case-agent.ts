@@ -110,8 +110,8 @@ async function act(d: CaseData, step: Step, host: Host, plain: boolean): Promise
       if (open.length) return { refused: `The file is held by: ${open.map((g) => g.id).join(", ")}.` };
       if (d.handedOver) return { refused: "An underwriter already has it." };
       const brief = plain ? null : await writeBrief(d, host.trace).catch((e) => { if (e instanceof ModelsUnavailable) return null; throw e; });
-      await host.log("Brief writer", "Brief ready", brief?.summary ?? "Key facts chosen by the standard list");
-      return { data: { ...d, handedOver: true, summary: brief?.summary ?? null, facts: brief?.facts ?? d.facts } };
+      await host.log("Brief writer", "Brief ready", brief ? [brief.summary, brief.insight?.text].filter(Boolean).join(" ") || "Key facts chosen" : "Key facts chosen by the standard list");
+      return { data: { ...d, handedOver: true, summary: brief?.summary ?? null, insight: brief?.insight ?? null, facts: brief?.facts ?? d.facts } };
     }
   }
 }
@@ -179,9 +179,9 @@ export async function runCase(start: CaseData, wake: Wake, host: Host): Promise<
     const reading = await readSubmission({ received: host.received, email: host.email, docs, trace: host.trace });
     // A second reading must not lose what people have already settled.
     const submission = Object.entries(d.answers).reduce((s, [gap, raw]) => settleFact(s, gap, raw) ?? s, reading.submission);
-    d = applyReading(d, { ...reading, submission }, docs, assess(submission));
+    d = applyReading(d, { ...reading, submission }, docs, assess(submission), host.email);
     const found = Object.keys(reading.sources).length;
-    await host.log("Document reader", `Read ${found} values, each checked against its source`, d.notices.map((n) => n.text).join(" ") || undefined);
+    await host.log("Document reader", `Read ${found} values, each checked against its source`, d.notices.map((n) => [n.text, n.why].filter(Boolean).join(" ")).join(" ") || undefined);
   }
   if (reply) d = await takeReply(d, reply, host);
   d = refresh({ ...d, assessment: assess(d.submission!) });
