@@ -96,5 +96,9 @@ export type Message = {
 /** Where an answer came from: a place in a document, or another part of the case. */
 export type AnswerSource = { ref: SourceRef } | { tab: "brief" | "emails" | "record"; label: string };
 /** One question about a file, and what Iris answered. */
-export type Turn = { id: string; question: string; answer: string; sources: AnswerSource[] };
+export type Turn = { id: string; question: string; answer: string; sources: AnswerSource[]; view: View | null; tests: WhatIf[] };
+/** A table or chart in an answer. Code checks every figure and does the adding up. */
+export type View = { kind: "table"; title: string; columns: string[]; rows: string[][] } | { kind: "bars" | "columns"; title: string; money: boolean; items: { label: string; value: number }[] };
+/** A change Iris tried on a copy of the file, and what the real rules said. Null when it couldn't be tried. */
+export type WhatIf = { change: string; outcome: Action | "hold" | null; note: string };
 export type CaseEvent = { id: string; at: Date; actor: string; title: string; detail: string | null };

@@ -1,6 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
-import { material, problemWith, tidy } from "@/agents/ask";
+import { material, problemWith, tidy, viewFrom, whatIf } from "@/agents/ask";
 import { fromPglite, SCHEMA, type Db } from "@/server/db";
 import { sampleFile, sampleMail } from "@/server/samples";
 import { ASK_LIMITS, createStore, type Store } from "@/server/store";
@@ -50,14 +50,45 @@ describe("what Ask Iris may say", () => {
   });
 });
 
+describe("tables, charts and what-if tests", () => {
+  const chart = { kind: "bars" as "bars" | "table", title: "Paid by cause", unit: "money" as const, columns: ["Cause", "Paid"], rows: [["Refrigeration failure", "$84,200"], ["Ammonia leak", "$61,500"], ["Refrigeration failure", "102300"]] };
+  it("adds up rows that share a label in code, largest first", () =>
+    expect(viewFrom(chart)).toEqual({ kind: "bars", title: "Paid by cause", money: true, items: [{ label: "Refrigeration failure", value: 186_500 }, { label: "Ammonia leak", value: 61_500 }] }));
+  it("groups dates by year, in order, when years were asked for", () =>
+    expect(viewFrom({ ...chart, rows: [["October 25, 2023", "39900"], ["June 8, 2022", "84200"], ["February 17, 2023", "61500"]] }, "Chart claims paid by year")).toMatchObject({ kind: "columns", items: [{ label: "2022", value: 84_200 }, { label: "2023", value: 101_400 }] }));
+  it("writes money and dates in a table the way people read them, and leaves years alone", () =>
+    expect(viewFrom({ ...chart, kind: "table", columns: ["Date", "Built", "Area", "Paid"], rows: [["2022-06-08", "1998", "44000", "84200"]] })).toMatchObject({ rows: [["Jun 8, 2022", "1998", "44,000", "$84,200"]] }));
+  it("refuses a chart with a figure the file doesn't hold, or that can't be drawn", async () => {
+    const m = await about(ORRIN);
+    const say = (view: typeof chart) => problemWith({ found: true, answer: "Refrigeration cost $186,500.", sources: ["rules"], view }, m, "Chart it");
+    expect(say(chart)).toBeNull();
+    expect(say({ ...chart, rows: [["Refrigeration failure", "$186,500"], ["Fire", "$999,999"]] })).toMatch(/999999/);
+    expect(say({ ...chart, rows: [["Fire", "a lot"]] })).toMatch(/malformed/);
+  });
+  it("runs a change through the real rules without touching the file", async () => {
+    const s = (await store.getCase(ws, "delmar-print-works"))!.data.submission!;
+    const before = structuredClone(s);
+    const [b] = s.buildings;
+    const old = whatIf(s, [{ field: `buildings.${b.id}.roofYear`, value: "1990" }]);
+    expect(old).toMatchObject({ outcome: "refer", change: expect.stringMatching(/roof year 1990$/) });
+    expect(whatIf(s, [{ field: `buildings.${b.id}.roofYear`, value: "2020" }]).outcome).toBe("quote");
+    expect(whatIf(s, [{ field: "buildings.nope.roofYear", value: "1990" }]).outcome).toBeNull();
+    expect(whatIf(s, [{ field: "claims.add", value: "6" }])).toMatchObject({ change: "6 more claims", outcome: "decline" });
+    expect(whatIf(s, [{ field: "claims.add", value: "lots" }]).outcome).toBeNull();
+    expect(whatIf(s, [{ field: "owner", value: "Bob" }]).outcome).toBeNull();
+    expect(s).toEqual(before);
+  });
+});
+
 describe("questions and unread emails in the store", () => {
   it("keeps answered questions with their case and stops at the daily limit", async () => {
     const other = crypto.randomUUID();
     await store.ensureWorkspace(other);
     const id = await store.startQuestion(other, ORRIN, "Why?");
     expect(await store.listQuestions(other, ORRIN)).toHaveLength(0);
-    await store.answerQuestion(other, id, "Because.", [{ tab: "brief", label: "Rules" }]);
-    expect(await store.listQuestions(other, ORRIN)).toEqual([{ id, question: "Why?", answer: "Because.", sources: [{ tab: "brief", label: "Rules" }] }]);
+    const saved = { answer: "Because.", sources: [{ tab: "brief" as const, label: "Rules" }], view: { kind: "bars" as const, title: "Paid", money: true, items: [{ label: "Leak", value: 5 }] }, tests: [{ change: "Roof year 2001", outcome: "refer" as const, note: "Old roof." }] };
+    await store.answerQuestion(other, id, saved);
+    expect(await store.listQuestions(other, ORRIN)).toEqual([{ id, question: "Why?", ...saved }]);
     expect(await store.listQuestions(ws, ORRIN)).toHaveLength(0);
     for (let i = 1; i < ASK_LIMITS.perVisitor; i++) await store.startQuestion(other, ORRIN, "Again?");
     await expect(store.startQuestion(other, ORRIN, "One more?")).rejects.toThrow(/questions/);

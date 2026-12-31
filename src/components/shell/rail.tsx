@@ -26,7 +26,7 @@ export function Rail({ role, files, liveRuns, newEmails, collapsed, onToggle }: 
   const hide = collapsed && "md:hidden";
   const links = [
     { href: "/work", name: "My work", icon: ListChecks, on: path.startsWith("/work") || path.startsWith("/cases"), count: files.filter((f) => f.mine).length, what: "waiting for you", look: "border-person-line bg-person-tint text-person-ink" },
-    { href: "/inbox", name: "Inbox", icon: Inbox, on: path === "/inbox", count: newEmails, what: "new", look: "border-transparent bg-brand text-white" },
+    { href: "/inbox", name: "Inbox", icon: Inbox, on: path === "/inbox", count: newEmails, what: "unread", look: "border-transparent bg-brand text-white" },
     { href: "/dashboard", name: "Dashboard", icon: ChartColumn, on: path.startsWith("/dashboard"), count: 0, what: "", look: "" },
   ];
   const Arrow = collapsed ? PanelLeftOpen : PanelLeftClose;

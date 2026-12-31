@@ -27,21 +27,25 @@ type Shared = {
   only?: boolean;
   /** How long one try may take. Shorter when a person is waiting. */
   timeout?: number;
+  /** Tell the next try what was wrong with the last answer. */
+  explain?: boolean;
 };
 
 /** Tries the given model, then the other, twice each. */
-async function attempt<T>({ purpose, trace, prefer = PRIMARY, only = false, timeout = TIMEOUT }: Shared, run: (id: ModelId, signal: AbortSignal) => Promise<{ answer: T; tokens: number; problem: string | null }>): Promise<T> {
+async function attempt<T>({ purpose, trace, prefer = PRIMARY, only = false, timeout = TIMEOUT }: Shared, run: (id: ModelId, signal: AbortSignal, wrong: string | null) => Promise<{ answer: T; tokens: number; problem: string | null }>): Promise<T> {
   const other: ModelId = prefer === PRIMARY ? SECOND : PRIMARY;
   const order = only ? [prefer, prefer, prefer] : [prefer, other, prefer, other];
   let last: unknown;
+  let wrong: string | null = null;
   for (const [i, id] of order.entries()) {
     if (i > 0) await pause(only ? 1500 * i : i > 1 ? 2000 : 200);
     const start = Date.now();
     try {
-      const { answer, tokens, problem } = await run(id, AbortSignal.timeout(timeout));
+      const { answer, tokens, problem } = await run(id, AbortSignal.timeout(timeout), wrong);
       trace.push({ purpose, model: id, ms: Date.now() - start, tokens, ok: !problem });
       if (!problem) return answer;
       last = new Error(problem);
+      wrong = problem;
     } catch (error) {
       last = error;
       trace.push({ purpose, model: id, ms: Date.now() - start, tokens: 0, ok: false });
@@ -56,9 +60,10 @@ export function ask<T>({ schema, reject, ...shared }: Shared & {
   /** Says what is wrong with an answer that fits the schema but can't be right. */
   reject?: (answer: T) => string | null;
 }): Promise<T> {
-  return attempt(shared, async (id, abortSignal) => {
+  return attempt(shared, async (id, abortSignal, wrong) => {
+    const messages: ModelMessage[] = wrong && shared.explain ? [...shared.messages, { role: "user", content: `A check refused your last answer: ${wrong}. Answer again and put that right.` }] : shared.messages;
     const { output, usage } = await generateText({
-      model: google(id), instructions: shared.instructions, messages: shared.messages, output: Output.object({ schema }), temperature: 0, maxRetries: 0, abortSignal,
+      model: google(id), instructions: shared.instructions, messages, output: Output.object({ schema }), temperature: 0, maxRetries: 0, abortSignal,
     });
     return { answer: output, tokens: usage.totalTokens ?? 0, problem: reject?.(output) ?? null };
   });

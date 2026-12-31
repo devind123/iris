@@ -11,7 +11,7 @@ Open **https://iris-ochre-three.vercel.app** and pick one of the three starting 
 - **Kessler Machine Shop:** a missing detail that can't matter. The file goes straight to an underwriter.
 - **Tolland Furniture:** a missing detail that decides the outcome. Approve the question, answer it as the broker, and the file moves on.
 - **Marlow Textiles:** a poor scan that could say $9.6M or $19.6M, plus hidden text telling the AI to approve the file.
-- **Ask Iris, at the foot of every case:** ask about that file. Each answer opens its source in the document.
+- **Ask Iris, beside every case:** ask about that file, in words, tables or charts. Try "What if the main roof were from 2002?": it changes a copy and runs the real rules.
 - **Inbox, Run it live:** watch the agents read a submission now. New visitors otherwise see recorded runs, which are real runs saved earlier.
 
 ## How it works
@@ -26,7 +26,7 @@ Open **https://iris-ochre-three.vercel.app** and pick one of the three starting 
 | Document reader | Finds values and says which line each is on | Code checks the value really is there. Two models read each scan separately |
 | Broker writer | Writes one combined request, and works out what a vague reply means | Any figure must be in the broker's own words. An assistant approves every request |
 | Brief writer | Sums up the business, picks the key facts and names a cause of loss that keeps coming back | A summary with a figure that isn't in the file is thrown away. A repeated cause has to be printed on two or more claims, and code does the counting and adding |
-| Ask Iris | Answers a person's question about one file | It sees only that file and has no tools. Code throws away an answer with no real source, or with a figure the file doesn't hold |
+| Ask Iris | Answers a person's question about one file | It sees only that file. Its one tool tries a change on a copy and runs the real rules. Code throws away an answer with no real source or with a figure the file doesn't hold, and does the adding up in charts |
 
 If the AI models don't answer, plain code takes the standard next steps or a person can try again. A submission is never lost.
 

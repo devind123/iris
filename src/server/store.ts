@@ -4,7 +4,7 @@ import { isDecider, referTo, routeFor } from "@/lib/authority";
 import { ACTION_LABEL } from "@/lib/format";
 import { PEOPLE } from "@/lib/people";
 import { workingHoursBefore } from "@/lib/working-time";
-import type { Action, AnswerSource, Case, CaseData, CaseEvent, CaseStatus, Decider, Decision, Message, Question, Role, Turn } from "@/lib/types";
+import type { Action, Case, CaseData, CaseEvent, CaseStatus, Decider, Decision, Message, Question, Role, Turn } from "@/lib/types";
 import type { Db, Sql } from "./db";
 import { ARRIVED, emptyCase, recordedRuns, sampleFile, sampleMail, type Mail } from "./samples";
 
@@ -141,10 +141,10 @@ export function createStore(db: Db) {
         return (await sql.query<{ id: string }>(`insert into questions (workspace_id, case_id, question) values ($1,$2,$3) returning id::text`, [ws, caseId, question])).rows[0].id;
       });
     },
-    answerQuestion: (ws: string, id: string, answer: string, sources: AnswerSource[]) =>
-      db.query(`update questions set answer = $3, sources = $4 where workspace_id = $1 and id = $2`, [ws, id, answer, JSON.stringify(sources)]),
+    answerQuestion: (ws: string, id: string, { answer, sources, view, tests }: Omit<Turn, "id" | "question">) =>
+      db.query(`update questions set answer = $3, sources = $4, view = $5, tests = $6 where workspace_id = $1 and id = $2`, [ws, id, answer, JSON.stringify(sources), view && JSON.stringify(view), JSON.stringify(tests)]),
     listQuestions: async (ws: string, caseId: string) =>
-      (await db.query<Turn>(`select id::text, question, answer, sources from questions where workspace_id = $1 and case_id = $2 and answer is not null order by id`, [ws, caseId])).rows,
+      (await db.query<Turn>(`select id::text, question, answer, sources, view, tests from questions where workspace_id = $1 and case_id = $2 and answer is not null order by id`, [ws, caseId])).rows,
     listThread: async (workspace: string, id: string) =>
       (await db.query<Message>(`select ${MESSAGE} from messages where workspace_id = $1 and case_id = $2 order by at, id`, [workspace, id])).rows,
     listEvents: async (workspace: string, id: string) =>

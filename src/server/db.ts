@@ -75,6 +75,9 @@ create table if not exists questions (
   at timestamptz not null default now(),
   foreign key (workspace_id, case_id) references cases(workspace_id, id)
 );
+-- The table or chart, and any what-if tests, that came with the answer.
+alter table questions add column if not exists view jsonb;
+alter table questions add column if not exists tests jsonb not null default '[]';
 create index if not exists questions_at on questions (at);
 create index if not exists questions_case on questions (workspace_id, case_id, id);
 -- A broker's private link. The token is random and the link expires.

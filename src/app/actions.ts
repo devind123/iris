@@ -122,9 +122,9 @@ export async function askIris(input: z.infer<typeof AskInput>): Promise<{ error:
     const names = thread.filter((m) => m.direction === "in").flatMap((m) => m.attachments);
     const files = await Promise.all(names.map(async (name) => ({ name, bytes: (await store.getFile(workspace, file, name)) ?? new Uint8Array() })));
     const turn = await store.startQuestion(workspace, id, question);
-    const { answer, sources } = await answerQuestion(await material(file, files, thread, events), question, before, []);
-    await store.answerQuestion(workspace, turn, answer, sources);
-    return { turn: { id: turn, question, answer, sources } };
+    const answer = await answerQuestion(file.data.submission, await material(file, files, thread, events), question, before, []);
+    await store.answerQuestion(workspace, turn, answer);
+    return { turn: { id: turn, question, ...answer } };
   } catch (error) {
     if (error instanceof UserError) return { error: error.message };
     if (error instanceof ModelsUnavailable) return { error: "Iris couldn't answer that reliably just now. Try again, or word it another way." };

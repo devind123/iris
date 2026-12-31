@@ -3,6 +3,7 @@
 import { ArrowLeft, Building2, CalendarDays, Mail, MapPin, Shield, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { IrisMark } from "@/components/shell/logo";
 import { Follow } from "@/components/shell/follow";
 import { MarkRead } from "@/components/shell/mark-read";
 import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -13,13 +14,12 @@ import { valueLabel } from "@/lib/reasons";
 import { TABS, type Tab } from "@/lib/tabs";
 import type { Case, CaseEvent, Message, Role, SourceRef, Turn } from "@/lib/types";
 import { suggestions } from "@/lib/suggestions";
-import { AskIris } from "./ask-iris";
 import { Brief } from "./brief";
 import { Emails } from "./emails";
 import { Entry } from "./entry";
 import { Progress } from "./progress";
 import { Record } from "./record";
-import { SourcePanel } from "./source-panel";
+import { SidePanel, type Side } from "./source-panel";
 import { Working } from "./working";
 
 export type CaseFile = Omit<Case, "receivedAt">;
@@ -44,10 +44,11 @@ export function CaseView({ file, role, next, initialTab, thread, events, turns, 
   const { data, status } = file;
   const [tab, setTab] = useState<Tab>(initialTab);
   const [picked, setPicked] = useState<SourceRef | null>(() => { const d = data.documents.find((x) => x.id === initialDoc); return d ? { doc: d.id, key: "", where: d.name } : null; });
+  const [side, setSide] = useState<Side>("documents");
   // On small screens the source covers the page, so it only opens when asked for.
   const [sheetOpen, setSheetOpen] = useState(picked !== null);
   const source = picked ?? firstSource(file);
-  const show = (ref: SourceRef) => { setPicked(ref); setSheetOpen(true); };
+  const show = (ref: SourceRef) => { setPicked(ref); setSide("documents"); setSheetOpen(true); };
   const working = status === "working";
   const read = data.submission !== null;
 
@@ -64,12 +65,18 @@ export function CaseView({ file, role, next, initialTab, thread, events, turns, 
     setTab(next);
     window.history.replaceState(null, "", next === "brief" ? `/cases/${file.id}` : `/cases/${file.id}?tab=${next}`);
   };
+  /** Shows the place in the case that an answer came from. */
+  const goTo = (next: "brief" | "emails" | "record") => {
+    setSheetOpen(false);
+    changeTab(next);
+    requestAnimationFrame(() => (next === "brief" ? document.getElementById("rules") : document.querySelector('[role="tablist"]'))?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
   const places = data.states.length > 3 ? `${data.states.length} states` : data.states.join(", ");
 
   return (
     <div className={beside ? "xl:grid xl:h-dvh xl:grid-cols-[minmax(0,1fr)_minmax(420px,40%)]" : ""}>
       <Follow id={file.id} on={(working && !stalled) || status === "waiting_broker"} />
-      <div className="relative flex min-h-[calc(100dvh-7rem)] flex-col px-5 pt-7 md:min-h-dvh md:px-10 xl:min-h-0 xl:overflow-y-auto">
+      <div className="relative flex min-h-[calc(100dvh-7rem)] flex-col px-5 pt-7 pb-24 xl:pb-12 md:min-h-dvh md:px-10 xl:min-h-0 xl:overflow-y-auto">
         {thread.some((m) => m.direction === "in" && !m.read) ? <MarkRead caseId={file.id} /> : null}
         <div className="mx-auto w-full max-w-[840px]">
           <div className="mb-5">
@@ -102,9 +109,14 @@ export function CaseView({ file, role, next, initialTab, thread, events, turns, 
             </Tabs>
           )}
         </div>
-        {beside && !watching ? <AskIris id={file.id} insured={data.insured} documents={data.documents} turns={turns} suggestions={suggestions(file)} selected={picked} onSource={show} onTab={changeTab} /> : null}
+        {beside && !watching ? (
+          <button type="button" onClick={() => { setSide("ask"); setSheetOpen(true); }}
+            className="fixed right-4 bottom-4 z-30 flex h-12 cursor-pointer items-center gap-2.5 rounded-full bg-ink pr-5 pl-4 text-[15px] font-medium text-white shadow-[0_10px_30px_-8px_#22211f80] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand xl:hidden">
+            <IrisMark className="size-5" />Ask Iris
+          </button>
+        ) : null}
       </div>
-      {beside ? <SourcePanel caseId={file.id} documents={data.documents} source={source} onSelect={setPicked} open={sheetOpen} onClose={() => setSheetOpen(false)} /> : null}
+      {beside ? <SidePanel side={side} onSide={setSide} ask={{ id: file.id, insured: data.insured, turns, suggestions: suggestions(file), onTab: goTo }} picked={picked} caseId={file.id} documents={data.documents} source={source} onSelect={show} open={sheetOpen} onClose={() => setSheetOpen(false)} /> : null}
     </div>
   );
 }
