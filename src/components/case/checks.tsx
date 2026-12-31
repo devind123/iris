@@ -1,56 +1,51 @@
-import { Check as Tick, ChevronDown, Minus, X } from "lucide-react";
+import { Check as Tick, Minus, X } from "lucide-react";
 import { Section } from "@/components/ui/section";
+import { Tag } from "@/components/ui/tag";
 import type { Check } from "@/engine/assess";
 import { cn } from "@/lib/utils";
 
-const STATE = { fired: "Failed", open: "Not known yet", clear: "Passed", na: "Doesn't apply" } as const;
+const ORDER = ["fired", "open", "clear", "na"] as const;
+type Row = { key: string; name: string; note: string | null; actual: string; limit: string; state: "failed" | "open" | "passed" | "na" };
 
-/** Every rule in the appetite guide. What failed or is open is in view; the rest folds away. */
+const none = (text: string) => (text === "none" ? "None" : text);
+/** One row for each figure a rule looks at, so the claims rule has two. What failed or is open comes first. */
+const rowsOf = (checks: Check[]): Row[] => ORDER.flatMap((status) => checks.filter((c) => c.status === status)).flatMap((c): Row[] => {
+  if (c.limits.length) return c.limits.map((l): Row => ({ key: l.name, name: l.name, note: null, actual: none(l.actual), limit: none(l.limit), state: l.ok ? "passed" : "failed" })).toSorted((a, b) => Number(a.state !== "failed") - Number(b.state !== "failed"));
+  const state = c.status === "fired" ? "failed" : c.status === "clear" ? "passed" : c.status;
+  return [{ key: c.rule, name: c.label, note: state === "open" ? `Not known yet${c.detail ? `: ${c.detail}` : ""}` : c.detail, actual: "", limit: "", state }];
+});
+
+/** Every rule in the appetite guide: the file's own figure beside the limit. */
 export function Checks({ checks, version }: { checks: Check[]; version: string }) {
-  const of = (status: Check["status"]) => checks.filter((c) => c.status === status);
-  const first = [...of("fired"), ...of("open")];
   return (
     <Section id="rules" className="scroll-mt-8" title="Rules" about={`Appetite guide version ${version}, written by us for this demo. Tarnfield's own guide would replace it.`}>
-      <div className="-mt-1.5">
-        {first.length ? <ul>{first.map((c) => <Rule key={c.rule} check={c} />)}</ul> : null}
-        <Fold title="passed" checks={of("clear")} />
-        <Fold title={of("na").length === 1 ? "doesn't apply" : "don't apply"} checks={of("na")} />
+      <div className="overflow-hidden rounded-xl bg-white shadow-lift">
+        <table className="w-full text-left text-[15px] tabular-nums">
+          <thead className="border-b bg-paper text-[13px] text-soft">
+            <tr>{["Rule", "This file", "Limit", "Result"].map((h) => <th key={h} className={cn("h-10 pr-4 font-normal first:pl-5 last:w-px last:pr-5", h === "Limit" && "hidden sm:table-cell")}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {rowsOf(checks).map((r) => (
+              <tr key={r.key} className="border-b border-[#f1efec] last:border-b-0">
+                <th scope="row" className={cn("py-3 pr-4 pl-5 font-medium", r.state === "na" && "font-normal text-soft")}>
+                  {r.name}{r.note ? <span className="block text-[13px] leading-5 font-normal text-soft">{r.note}</span> : null}
+                </th>
+                <td className={cn("py-3 pr-4", r.state === "failed" && "font-semibold text-decline")}>
+                  {r.actual}{r.limit ? <span className="block text-[13px] font-normal text-soft sm:hidden">{r.limit === "None" ? "None allowed" : `Limit ${r.limit}`}</span> : null}
+                </td>
+                <td className="hidden py-3 pr-4 text-soft sm:table-cell">{r.limit}</td>
+                <td className="py-3 pr-5 whitespace-nowrap"><Result state={r.state} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </Section>
   );
 }
 
-function Fold({ title, checks }: { title: string; checks: Check[] }) {
-  if (!checks.length) return null;
-  return (
-    <details className="group">
-      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg py-2 transition-colors hover:text-brand focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
-        <Mark status={checks[0].status} />
-        <span className="flex-1">{checks.length} {title}</span>
-        <ChevronDown className="size-4 text-soft transition-transform group-open:rotate-180" aria-hidden="true" />
-      </summary>
-      <ul className="pb-2 pl-7">{checks.map((c) => <Rule key={c.rule} check={c} />)}</ul>
-    </details>
-  );
-}
-
-const Mark = ({ status }: { status: Check["status"] }) => (
-  <span className="grid size-4 shrink-0 place-items-center" aria-hidden="true">
-    {status === "clear" ? <Tick className="size-4 text-quote" strokeWidth={2.25} /> : status === "fired" ? <X className="size-4 text-decline" strokeWidth={2.25} />
-      : status === "na" ? <Minus className="size-4 text-soft" strokeWidth={2} /> : <span className="size-2 rounded-full bg-person" />}
-  </span>
-);
-
-function Rule({ check: c }: { check: Check }) {
-  return (
-    <li className="flex gap-3 py-2">
-      <span className="flex h-6 items-center"><Mark status={c.status} /></span>
-      <span className="min-w-0 flex-1">
-        <span className="block">{c.label}</span>
-        {c.limits.map((l) => <span key={l.name} className={cn("block text-sm tabular-nums", l.ok ? "text-soft" : "font-medium text-decline")}>{l.name}: {l.actual}, {l.limit === "none" ? "none allowed" : `limit ${l.limit}`}</span>)}
-        {c.detail ? <span className="block text-sm text-soft">{c.detail}</span> : null}
-      </span>
-      <span className={cn("shrink-0 text-sm leading-6", c.status === "open" ? "text-person-ink" : c.status === "fired" ? "font-medium text-decline" : "text-soft")}>{STATE[c.status]}</span>
-    </li>
-  );
+function Result({ state }: { state: Row["state"] }) {
+  if (state === "na") return <Tag icon={Minus}>Not relevant</Tag>;
+  if (state === "open") return <Tag tone="person">Open</Tag>;
+  return state === "passed" ? <Tag tone="quote" icon={Tick}>Passed</Tag> : <Tag tone="decline" icon={X}>Failed</Tag>;
 }

@@ -1,19 +1,18 @@
 "use client";
 
-import { Check, ChevronRight, FileSpreadsheet, FileText, Info, Mail, Repeat2, X, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, FileSpreadsheet, FileText, Info, Mail, Repeat2, type LucideIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { switchRole } from "@/app/actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Section } from "@/components/ui/section";
 import { Slide } from "@/components/ui/slide";
-import { Tag } from "@/components/ui/tag";
 import { Tile } from "@/components/ui/tile";
 import { About } from "@/components/ui/tip";
 import type { Gap } from "@/engine/assess";
 import { ACTION_LABEL } from "@/lib/format";
 import { HOLD_ICON, OUTCOME_TILE } from "@/lib/icons";
 import { PEOPLE } from "@/lib/people";
-import { limitsBehind, type Limit } from "@/lib/limits";
+import { limitsBehind } from "@/lib/limits";
 import { sameRef } from "@/lib/source";
 import type { CaseData, Doc, Role, SourceRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -32,7 +31,9 @@ export function Brief({ file, role, next, selected, onSource, onEmails, brokerLi
   const holding = gaps.filter((g) => g.result === "blocking").length;
   const unverified = data.entry.filter((f) => f.status === "unverified").length;
   const verdict = status === "decided" && file.decision ? file.decision.action : recommendation?.action;
-  const { failed, passed } = limitsBehind(checks);
+  const { failed } = limitsBehind(checks);
+  // When a rule failed, the rules are the reason, so they come straight after the decision.
+  const rules = <Checks checks={checks} version={rulesVersion} />;
   const shown = gaps.filter((g) => g.result !== "not_needed");
   const deciding = status === "ready" || status === "decided";
   return (
@@ -55,8 +56,14 @@ export function Brief({ file, role, next, selected, onSource, onEmails, brokerLi
             {shown.length ? null : <p className="mt-3 flex gap-2 text-[15px]"><Check className="mt-1 size-4 shrink-0 text-quote" strokeWidth={2.25} aria-hidden="true" /><span>No open gaps.{unneeded.length ? <span className="text-soft"> Unknown but not needed: {list(unneeded)}.</span> : null}</span></p>}
           </div>
         </div>
-        {failed.length ? <Limits failed={failed} passed={passed} /> : null}
       </section>
+
+      {/* What the person has to do comes first. Everything below is there to back it up. */}
+      {deciding ? <DecisionPanel file={file} role={role} next={next} />
+        : data.tasks.length ? <Section title="To check"><div className="space-y-8">{data.tasks.map((t) => <TaskCard key={t.gap} id={file.id} task={t} role={role} onSource={onSource} />)}</div></Section>
+        : <Blocked file={file} role={role} onEmails={onEmails} brokerLink={brokerLink} />}
+
+      {failed.length ? rules : null}
 
       {data.insight || data.notices.length ? (
         <Section title="Worth knowing">
@@ -73,10 +80,6 @@ export function Brief({ file, role, next, selected, onSource, onEmails, brokerLi
           {unneeded.length ? <p className="mt-5 text-sm text-soft">Unknown but not needed: {list(unneeded)}.</p> : null}
         </Section>
       ) : null}
-
-      {deciding ? <DecisionPanel file={file} role={role} next={next} />
-        : data.tasks.length ? <Section title="To check"><div className="space-y-8">{data.tasks.map((t) => <TaskCard key={t.gap} id={file.id} task={t} role={role} onSource={onSource} />)}</div></Section>
-        : <Blocked file={file} role={role} onEmails={onEmails} brokerLink={brokerLink} />}
 
       <Section title="Key facts" aside="Select one to see its source">
         <ul className="overflow-hidden rounded-xl bg-white shadow-lift">
@@ -100,7 +103,7 @@ export function Brief({ file, role, next, selected, onSource, onEmails, brokerLi
         </ul>
       </Section>
 
-      <Checks checks={checks} version={rulesVersion} />
+      {failed.length ? null : rules}
     </div>
   );
 }
@@ -116,27 +119,6 @@ function Summary({ text }: { text: string }) {
     <div className="mt-2 max-w-[68ch] text-[15px] leading-relaxed text-soft">
       <p className={cn(long && !open && "line-clamp-2")}>{text}</p>
       {long ? <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mt-0.5 cursor-pointer rounded text-sm font-medium text-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-brand">{open ? "Less" : "More"}</button> : null}
-    </div>
-  );
-}
-
-/** The limits behind the recommendation: the file's figure beside the guide's. */
-function Limits({ failed, passed }: { failed: Limit[]; passed: Limit[] }) {
-  return (
-    <div className="mt-6 overflow-hidden rounded-xl bg-white shadow-lift">
-      <table className="w-full text-left text-[15px] tabular-nums">
-        <thead className="border-b bg-paper text-[13px] text-soft"><tr>{["Rule", "This file", "Limit", "Result"].map((h) => <th key={h} className="h-10 pr-3 font-normal first:pl-5 last:w-px last:pr-5">{h}</th>)}</tr></thead>
-        <tbody>
-          {[...failed, ...passed].map((l) => (
-            <tr key={l.name} className="border-b border-[#f1efec] last:border-b-0">
-              <th scope="row" className="py-3.5 pr-3 pl-5 font-medium">{l.name}</th>
-              <td className={cn("py-3.5 pr-3", !l.ok && "font-semibold text-decline")}>{l.actual}</td>
-              <td className="py-3.5 pr-3 text-soft">{l.limit}</td>
-              <td className="py-3.5 pr-5"><Tag tone={l.ok ? "quote" : "decline"} icon={l.ok ? Check : X}>{l.ok ? "Passed" : "Failed"}</Tag></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }
