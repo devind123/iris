@@ -13,6 +13,7 @@ import { day } from "@/lib/format";
 import { valueLabel } from "@/lib/reasons";
 import { TABS, type Tab } from "@/lib/tabs";
 import type { Case, CaseEvent, Message, Role, SourceRef, Turn } from "@/lib/types";
+import { highlightsOf } from "@/lib/source";
 import { suggestions } from "@/lib/suggestions";
 import { Brief } from "./brief";
 import { Emails } from "./emails";
@@ -43,7 +44,11 @@ const Meta = ({ icon: Icon, label, children }: { icon: LucideIcon; label: string
 export function CaseView({ file, role, next, initialTab, thread, events, turns, initialDoc, stalled }: Props) {
   const { data, status } = file;
   const [tab, setTab] = useState<Tab>(initialTab);
-  const [picked, setPicked] = useState<SourceRef | null>(() => { const d = data.documents.find((x) => x.id === initialDoc); return d ? { doc: d.id, key: "", where: d.name } : null; });
+  const highlights = highlightsOf(data);
+  const [picked, setPicked] = useState<SourceRef | null>(() => {
+    const doc = data.documents.find((d) => d.id === initialDoc);
+    return doc ? highlights.get(doc.id) ?? { doc: doc.id, key: "", where: doc.name } : null;
+  });
   const [side, setSide] = useState<Side>("documents");
   // On small screens the source covers the page, so it only opens when asked for.
   const [sheetOpen, setSheetOpen] = useState(picked !== null);
@@ -116,7 +121,7 @@ export function CaseView({ file, role, next, initialTab, thread, events, turns, 
           </button>
         ) : null}
       </div>
-      {beside ? <SidePanel side={side} onSide={setSide} ask={{ id: file.id, insured: data.insured, turns, suggestions: suggestions(file), onTab: goTo }} picked={picked} caseId={file.id} documents={data.documents} source={source} onSelect={show} open={sheetOpen} onClose={() => setSheetOpen(false)} /> : null}
+      {beside ? <SidePanel highlights={highlights} side={side} onSide={setSide} ask={{ id: file.id, insured: data.insured, turns, suggestions: suggestions(file), onTab: goTo }} picked={picked} caseId={file.id} documents={data.documents} source={source} onSelect={show} open={sheetOpen} onClose={() => setSheetOpen(false)} /> : null}
     </div>
   );
 }

@@ -89,7 +89,7 @@ export function AskIris({ id, insured, documents, turns: saved, suggestions, on,
   );
 }
 
-const Question = ({ children }: { children: React.ReactNode }) => <p className="rise ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-[#ebe9e5] px-3.5 py-2 text-[15px] leading-6">{children}</p>;
+const Question = ({ children }: { children: React.ReactNode }) => <p className="rise ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-muted px-3.5 py-2 text-[15px] leading-6">{children}</p>;
 
 function Source({ source, documents, selected, onSource, onTab }: { source: AnswerSource } & Pick<Props, "documents" | "selected" | "onSource" | "onTab">) {
   const tab = "tab" in source;

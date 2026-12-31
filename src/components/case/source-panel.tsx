@@ -12,12 +12,12 @@ import { cn } from "@/lib/utils";
 import { AskIris, type AskProps } from "./ask-iris";
 
 export type Side = "ask" | "documents";
-type Props = { side: Side; onSide: (side: Side) => void; ask: AskProps; /** The source someone picked, if any. */ picked: SourceRef | null; caseId: string; documents: Doc[]; source: SourceRef | null; onSelect: (ref: SourceRef) => void; open: boolean; onClose: () => void };
+type Props = { side: Side; onSide: (side: Side) => void; ask: AskProps; /** What the brief uses in each document. */ highlights: Map<string, SourceRef>; /** The source someone picked, if any. */ picked: SourceRef | null; caseId: string; documents: Doc[]; source: SourceRef | null; onSelect: (ref: SourceRef) => void; open: boolean; onClose: () => void };
 
 const SIDES: { id: Side; name: string }[] = [{ id: "ask", name: "Ask Iris" }, { id: "documents", name: "Documents" }];
 
 /** Beside the case: a conversation about the file, or the broker's own documents with every row the selected value came from marked. */
-export function SidePanel({ side, onSide, ask, picked, caseId, documents, source, onSelect, open, onClose }: Props) {
+export function SidePanel({ side, onSide, ask, highlights, picked, caseId, documents, source, onSelect, open, onClose }: Props) {
   const doc = documents.find((d) => d.id === source?.doc) ?? documents[0];
   const page = useRef<HTMLDivElement>(null);
   const marks = source && source.doc === doc?.id ? keysOf(source).filter(Boolean) : [];
@@ -35,13 +35,13 @@ export function SidePanel({ side, onSide, ask, picked, caseId, documents, source
 
   if (!doc) return null;
   return (
-    <aside aria-label="Ask Iris and documents" className={cn("rise min-w-0 bg-muted xl:static xl:flex xl:h-dvh xl:flex-col xl:border-l", open ? "fixed inset-0 z-40 flex flex-col" : "hidden")}>
-      <div className="flex shrink-0 items-center gap-2 border-b bg-white px-5 py-3">
-        <div className="grid flex-1 grid-cols-2 rounded-lg bg-muted p-1" role="group" aria-label="Panel">
+    <aside aria-label="Ask Iris and documents" className={cn("rise min-w-0 bg-white xl:static xl:flex xl:h-dvh xl:flex-col xl:border-l", open ? "fixed inset-0 z-40 flex flex-col" : "hidden")}>
+      <div className="flex shrink-0 items-center gap-2 border-b px-6">
+        <div className="flex flex-1 gap-6" role="group" aria-label="Panel">
           {SIDES.map((s) => (
             <button key={s.id} type="button" aria-pressed={s.id === side} onClick={() => onSide(s.id)}
-              className={cn("relative isolate flex h-8 cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-medium text-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-brand", s.id === side && "text-ink")}>
-              {s.id === side ? <Slide id="side-here" className="rounded-md bg-white shadow-[0_0_0_1px_var(--line),0_1px_3px_#22211f14]" /> : null}
+              className={cn("relative flex h-13 cursor-pointer items-center gap-2 text-[15px] text-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-brand", s.id === side && "font-medium text-ink")}>
+              {s.id === side ? <Slide id="side-here" className="top-auto -bottom-px z-0 h-0.5 bg-brand" /> : null}
               {s.id === "ask" ? <IrisMark className="size-4" /> : <FileText className="size-4" strokeWidth={1.75} aria-hidden="true" />}{s.name}
               {s.id === "documents" ? <span className="text-[13px] font-normal text-soft tabular-nums">{documents.length}</span> : null}
             </button>
@@ -51,16 +51,17 @@ export function SidePanel({ side, onSide, ask, picked, caseId, documents, source
       </div>
       <AskIris {...ask} documents={documents} on={side === "ask"} selected={picked} onSource={onSelect} />
       <div className={cn("min-h-0 flex-1 flex-col", side === "documents" ? "flex" : "hidden")}>
-        <div className="flex shrink-0 flex-wrap gap-1 px-5 pt-3" role="group" aria-label="Documents">
+        <div className="flex shrink-0 flex-wrap gap-2 px-6 pt-4" role="group" aria-label="Documents">
           {documents.map((d) => (
-            <button key={d.id} type="button" title={d.name} aria-pressed={d.id === doc.id} onClick={() => onSelect({ doc: d.id, key: "", where: d.name })}
-              className={cn("relative isolate flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] text-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-brand", d.id === doc.id && "text-ink")}>
-              {d.id === doc.id ? <Slide id="doc-here" className="rounded-md bg-white shadow-[0_0_0_1px_var(--line)]" /> : null}
+            <button key={d.id} type="button" title={d.name} aria-pressed={d.id === doc.id} onClick={() => onSelect(highlights.get(d.id) ?? { doc: d.id, key: "", where: d.name })}
+              className={cn("relative isolate flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[13px] shadow-[inset_0_0_0_1px_var(--line)] transition-[box-shadow,color,scale] hover:shadow-[inset_0_0_0_1px_#a5a8f5] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand", d.id === doc.id && "font-medium text-brand")}>
+              {d.id === doc.id ? <Slide id="doc-here" className="rounded-lg bg-brand-tint shadow-[inset_0_0_0_1px_#c7c9fb]" /> : null}
               <DocIcon kind={d.kind} />{d.name.replace(/\.\w+$/, "")}
+              {highlights.has(d.id) ? <Count n={keysOf(highlights.get(d.id)!).length} on={d.id === doc.id} /> : null}
             </button>
           ))}
         </div>
-        <div className="relative min-h-0 flex-1 overflow-auto px-5 pt-4 pb-6">
+        <div className="relative min-h-0 flex-1 overflow-auto px-6 pt-4 pb-6">
         <motion.div key={doc.id} ref={page} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: [0.2, 0.7, 0.2, 1] }}>
           {doc.kind === "pages" ? <Pages caseId={caseId} doc={doc} marks={marks} /> : doc.kind === "sheet" ? <Sheet doc={doc} marks={marks} /> : doc.kind === "email" ? <EmailText doc={doc} marks={marks} />
             : <p className="rounded-lg bg-white p-6 shadow-lift">This file couldn&apos;t be opened. {doc.reason}</p>}
@@ -70,6 +71,11 @@ export function SidePanel({ side, onSide, ask, picked, caseId, documents, source
     </aside>
   );
 }
+
+/** How many places in a document the brief uses. Quiet, so the names still come first. */
+const Count = ({ n, on }: { n: number; on: boolean }) => (
+  <span className={cn("ml-0.5 text-xs font-normal tabular-nums", on ? "text-brand" : "text-soft")}>{n}<span className="sr-only"> {n === 1 ? "highlight" : "highlights"}</span></span>
+);
 
 function DocIcon({ kind }: { kind: Doc["kind"] }) {
   const Icon = kind === "sheet" ? FileSpreadsheet : kind === "email" ? Mail : FileText;
