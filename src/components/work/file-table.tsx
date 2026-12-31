@@ -21,7 +21,7 @@ export function FileTable({ files, role, mine = false }: { files: Case[]; role: 
   return (
     <div className="overflow-hidden rounded-xl bg-white shadow-lift">
       <div className={cn("hidden h-11 items-center gap-x-4 border-b bg-paper px-4 text-[13px] text-soft xl:grid", COLUMNS)} aria-hidden="true">
-        <span>Submission</span><span>Value</span><span>Cover starts</span><span>Iris Recommendation</span><span title="Monday to Friday, 9 to 5 Eastern">Working hours</span><span>{mine ? "" : "Who has it"}</span>
+        <span>Submission</span><span>Value</span><span>Cover starts</span><span>Iris Recommendation</span><span title="Monday to Friday, 9 to 5 Eastern">Working hours</span><span className="text-right">{mine ? "" : "Who has it"}</span>
       </div>
       <ul className="stagger">{files.map((file) => <Row key={file.id} file={file} role={role} mine={mine} />)}</ul>
     </div>
@@ -55,7 +55,7 @@ function Row({ file, role, mine }: { file: Case; role: Role; mine: boolean }) {
         <Cell top={workingTime(hoursOpen(file))} under={file.decision ? "to decision" : `since ${weekday(file.receivedAt)}`} />
         {mine
           ? <span className={cn(buttonVariants({ variant: "outline" }), "col-span-2 h-10 px-4 group-hover:border-ink group-hover:bg-ink group-hover:text-white xl:col-span-1 xl:h-9 xl:w-[92px] xl:justify-self-end")}>{row.action}</span>
-          : <Cell top={<span className="truncate">{row.holder}</span>} under={row.title} />}
+          : <Cell className="xl:text-right [&>:first-child]:xl:justify-end" top={<span className="truncate">{row.holder}</span>} under={row.title} />}
     </li>
   );
 }
