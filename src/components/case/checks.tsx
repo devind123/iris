@@ -10,7 +10,7 @@ export function Checks({ checks, version }: { checks: Check[]; version: string }
   const of = (status: Check["status"]) => checks.filter((c) => c.status === status);
   const first = [...of("fired"), ...of("open")];
   return (
-    <Section title="Rules" about={`Appetite guide version ${version}, written by us for this demo. Tarnfield's own guide would replace it.`}>
+    <Section id="rules" className="scroll-mt-8" title="Rules" about={`Appetite guide version ${version}, written by us for this demo. Tarnfield's own guide would replace it.`}>
       <div className="-mt-1.5">
         {first.length ? <ul>{first.map((c) => <Rule key={c.rule} check={c} />)}</ul> : null}
         <Fold title="passed" checks={of("clear")} />

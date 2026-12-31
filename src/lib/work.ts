@@ -11,6 +11,13 @@ export function needsRole(file: Case, role: Role) {
   return file.status === "ready" && file.route === role;
 }
 
+/** The person a file is assigned to. Nobody, while Iris is still reading it. */
+export function assigneeOf({ status, route, decision }: Pick<Case, "status" | "route" | "decision">): { name: string; title: string } | null {
+  if (status === "working") return null;
+  if (status === "decided" && decision) return { name: decision.by, title: PEOPLE[decision.role].title };
+  return PEOPLE[status === "ready" ? route : "assistant"];
+}
+
 export type Row = {
   /** What Iris recommends, or that it can't yet. A person's decision is shown beside their name. */
   outcome: Action | "hold" | "reading";

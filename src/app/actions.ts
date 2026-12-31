@@ -5,8 +5,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
+import { answerQuestion, material } from "@/agents/ask";
 import type { Wake } from "@/agents/case-agent";
+import { ModelsUnavailable } from "@/agents/models";
 import { isRole } from "@/lib/people";
+import type { Turn } from "@/lib/types";
 import { db } from "@/server/db";
 import { wakeAgent } from "@/server/run";
 import { session } from "@/server/session";
@@ -95,6 +98,39 @@ export async function runSample(input: string): Promise<{ error: string }> {
   }
   inBackground(store, workspace, id, "arrived");
   redirect(`/cases/${id}`);
+}
+
+/** Marks an email, or every email of a case, as read. */
+export async function markRead(input: { message: string } | { caseId: string }) {
+  const parsed = z.union([z.object({ message: z.string().regex(/^\d{1,18}$/) }), z.object({ caseId: Id })]).parse(input);
+  const { store, workspace } = await session();
+  await store.markRead(workspace, parsed);
+  refresh();
+}
+
+const AskInput = z.object({ id: Id, question: z.string().trim().min(2).max(400) });
+/** Answers one question about one file. */
+export async function askIris(input: z.infer<typeof AskInput>): Promise<{ error: string } | { turn: Turn }> {
+  const parsed = AskInput.safeParse(input);
+  if (!parsed.success) return { error: "Ask a question of up to 400 characters." };
+  const { id, question } = parsed.data;
+  const { store, workspace } = await session();
+  try {
+    const [file, thread, events, before] = await Promise.all([store.getCase(workspace, id), store.listThread(workspace, id), store.listEvents(workspace, id), store.listQuestions(workspace, id)]);
+    if (!file) return { error: "This case no longer exists." };
+    if (!file.data.submission) return { error: "Iris is still reading this file. Ask again in a moment." };
+    const names = thread.filter((m) => m.direction === "in").flatMap((m) => m.attachments);
+    const files = await Promise.all(names.map(async (name) => ({ name, bytes: (await store.getFile(workspace, file, name)) ?? new Uint8Array() })));
+    const turn = await store.startQuestion(workspace, id, question);
+    const { answer, sources } = await answerQuestion(await material(file, files, thread, events), question, before, []);
+    await store.answerQuestion(workspace, turn, answer, sources);
+    return { turn: { id: turn, question, answer, sources } };
+  } catch (error) {
+    if (error instanceof UserError) return { error: error.message };
+    if (error instanceof ModelsUnavailable) return { error: "Iris couldn't answer that reliably just now. Try again, or word it another way." };
+    console.error(error);
+    return { error: "Something went wrong. Please try again." };
+  }
 }
 
 /** Checks files from an upload form. Returns what is wrong, or the files. */

@@ -25,10 +25,12 @@ type Shared = {
   purpose: string; instructions: string; messages: ModelMessage[]; trace: Trace; prefer?: ModelId;
   /** Stay on this model, for a second read that has to be independent. */
   only?: boolean;
+  /** How long one try may take. Shorter when a person is waiting. */
+  timeout?: number;
 };
 
 /** Tries the given model, then the other, twice each. */
-async function attempt<T>({ purpose, trace, prefer = PRIMARY, only = false }: Shared, run: (id: ModelId, signal: AbortSignal) => Promise<{ answer: T; tokens: number; problem: string | null }>): Promise<T> {
+async function attempt<T>({ purpose, trace, prefer = PRIMARY, only = false, timeout = TIMEOUT }: Shared, run: (id: ModelId, signal: AbortSignal) => Promise<{ answer: T; tokens: number; problem: string | null }>): Promise<T> {
   const other: ModelId = prefer === PRIMARY ? SECOND : PRIMARY;
   const order = only ? [prefer, prefer, prefer] : [prefer, other, prefer, other];
   let last: unknown;
@@ -36,7 +38,7 @@ async function attempt<T>({ purpose, trace, prefer = PRIMARY, only = false }: Sh
     if (i > 0) await pause(only ? 1500 * i : i > 1 ? 2000 : 200);
     const start = Date.now();
     try {
-      const { answer, tokens, problem } = await run(id, AbortSignal.timeout(TIMEOUT));
+      const { answer, tokens, problem } = await run(id, AbortSignal.timeout(timeout));
       trace.push({ purpose, model: id, ms: Date.now() - start, tokens, ok: !problem });
       if (!problem) return answer;
       last = new Error(problem);

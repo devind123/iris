@@ -75,7 +75,7 @@ export async function understandReply(d: CaseData, reply: Reply, trace: Trace): 
   });
 }
 
-const numbers = (s: string) => s.match(/\d[\d,.]*\d|\d/g)?.map((n) => n.replace(/[,.]/g, "")) ?? [];
+export const numbers = (s: string) => s.match(/\d[\d,.]*\d|\d/g)?.map((n) => n.replace(/[,.]/g, "")) ?? [];
 
 const words = (text: string): string[] => text.toLowerCase().match(/[a-z]{4,}/g) ?? [];
 

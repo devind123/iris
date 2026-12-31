@@ -11,6 +11,7 @@ Open **https://iris-ochre-three.vercel.app** and pick one of the three starting 
 - **Kessler Machine Shop:** a missing detail that can't matter. The file goes straight to an underwriter.
 - **Tolland Furniture:** a missing detail that decides the outcome. Approve the question, answer it as the broker, and the file moves on.
 - **Marlow Textiles:** a poor scan that could say $9.6M or $19.6M, plus hidden text telling the AI to approve the file.
+- **Ask Iris, at the foot of every case:** ask about that file. Each answer opens its source in the document.
 - **Inbox, Run it live:** watch the agents read a submission now. New visitors otherwise see recorded runs, which are real runs saved earlier.
 
 ## How it works
@@ -25,6 +26,7 @@ Open **https://iris-ochre-three.vercel.app** and pick one of the three starting 
 | Document reader | Finds values and says which line each is on | Code checks the value really is there. Two models read each scan separately |
 | Broker writer | Writes one combined request, and works out what a vague reply means | Any figure must be in the broker's own words. An assistant approves every request |
 | Brief writer | Sums up the business, picks the key facts and names a cause of loss that keeps coming back | A summary with a figure that isn't in the file is thrown away. A repeated cause has to be printed on two or more claims, and code does the counting and adding |
+| Ask Iris | Answers a person's question about one file | It sees only that file and has no tools. Code throws away an answer with no real source, or with a figure the file doesn't hold |
 
 If the AI models don't answer, plain code takes the standard next steps or a person can try again. A submission is never lost.
 
@@ -63,12 +65,12 @@ The gap test itself agrees with a separate brute-force version of the rules on 1
 
 ## Known limits
 
-- The free AI service has daily limits and busy periods. Live runs take from 10 seconds to about two minutes and are limited per visitor and per day.
+- The free AI service has daily limits and busy periods. Live runs take from 10 seconds to about two minutes and are limited per visitor and per day. Questions to Iris have their own limit.
 - The free service may keep what it is sent, so nobody should upload real client data. A real rollout would use a paid, private service.
 - The role switcher is for the demo and is not a security control. Each visitor's workspace is private to a cookie.
 - It reads PDF and .xlsx files only.
 
-**Left out:** letting an underwriter hold a file for a detail the rules say can't matter, letting the CUO make some actions automatic, ranking by urgency, plain-English audit questions, and similar past decisions. These are the next steps.
+**Left out:** letting an underwriter hold a file for a detail the rules say can't matter, letting the CUO make some actions automatic, ranking by urgency, plain-English questions across many files, and similar past decisions. These are the next steps.
 
 ## Run it yourself
 

@@ -4,7 +4,7 @@ import { isDecider, referTo, routeFor } from "@/lib/authority";
 import { ACTION_LABEL } from "@/lib/format";
 import { PEOPLE } from "@/lib/people";
 import { workingHoursBefore } from "@/lib/working-time";
-import type { Action, Case, CaseData, CaseEvent, CaseStatus, Decider, Decision, Message, Question, Role } from "@/lib/types";
+import type { Action, AnswerSource, Case, CaseData, CaseEvent, CaseStatus, Decider, Decision, Message, Question, Role, Turn } from "@/lib/types";
 import type { Db, Sql } from "./db";
 import { ARRIVED, emptyCase, recordedRuns, sampleFile, sampleMail, type Mail } from "./samples";
 
@@ -12,13 +12,16 @@ import { ARRIVED, emptyCase, recordedRuns, sampleFile, sampleMail, type Mail } f
 export class UserError extends Error {}
 
 export const LIVE_LIMITS = { perVisitor: 8, perDay: 60 };
+export const ASK_LIMITS = { perVisitor: 25, perDay: 200 };
+/** Samples that arrived longer ago than this, in working minutes, have already been opened. */
+const READ_AFTER = 60;
 const liveRunsUsed = async (sql: Sql, ws: string) =>
   (await sql.query<{ mine: number; all: number }>(
     `select count(*) filter (where workspace_id = $1)::int as mine, count(*)::int as all from live_runs where at > now() - interval '24 hours'`, [ws])).rows[0];
 const LINK_DAYS = 14;
 const INBOX = "submissions@tarnfield.example";
 const CASE = `id, status, route, data, decision, received_at as "receivedAt"`;
-const MESSAGE = `id::text, case_id as "caseId", direction, sender, recipient, subject, body, attachments, at, link`;
+const MESSAGE = `id::text, case_id as "caseId", direction, sender, recipient, subject, body, attachments, at, link, read_at is not null as read`;
 
 const record = (sql: Sql, workspace: string, caseId: string, actor: string, title: string, detail?: string | null, at = new Date(), data?: unknown) =>
   sql.query(`insert into events (workspace_id, case_id, actor, title, detail, at, data) values ($1,$2,$3,$4,$5,$6,$7)`,
@@ -52,6 +55,7 @@ export function createStore(db: Db) {
         for (const r of recordedRuns()) {
           const received = workingHoursBefore(new Date(), (ARRIVED[r.id] ?? 60) / 60);
           await addCase(sql, workspace, { ...r, mail: sampleMail(r.id), received });
+          if ((ARRIVED[r.id] ?? 60) > READ_AFTER) await sql.query(`update messages set read_at = now() where workspace_id = $1 and case_id = $2`, [workspace, r.id]);
           for (const e of r.events) await record(sql, workspace, r.id, e.actor, e.title, e.detail, new Date(received.getTime() + e.afterMs), e.data);
         }
       });
@@ -63,8 +67,8 @@ export function createStore(db: Db) {
         // One at a time, so two requests can't both take the last place.
         await sql.query(`select pg_advisory_xact_lock(4748)`);
         const used = await liveRunsUsed(sql, ws);
-        if (used.mine >= LIVE_LIMITS.perVisitor) throw new UserError(`You have used today's ${LIVE_LIMITS.perVisitor} demo runs. The recorded cases still work.`);
-        if (used.all >= LIVE_LIMITS.perDay) throw new UserError("Today's free AI allowance is used up. The recorded cases still work, and demo runs return tomorrow.");
+        if (used.mine >= LIVE_LIMITS.perVisitor) throw new UserError(`You have used today's ${LIVE_LIMITS.perVisitor} live runs. The other files still work.`);
+        if (used.all >= LIVE_LIMITS.perDay) throw new UserError("Today's free AI allowance is used up. The other files still work, and live runs return tomorrow.");
         const sampleId = "sampleId" in input ? input.sampleId : null;
         if (sampleId && !recordedRuns().some((r) => r.id === sampleId)) throw new UserError("That sample doesn't exist.");
         const mail = "mail" in input ? input.mail : sampleMail(sampleId!);
@@ -118,6 +122,29 @@ export function createStore(db: Db) {
                 (select string_agg(status || route, ',' order by id) from cases where workspace_id = $1 and ($2::text is null or id = $2))) as stamp`, [ws, id])).rows[0].stamp,
     listInbox: async (workspace: string) =>
       (await db.query<Message>(`select ${MESSAGE} from messages where workspace_id = $1 and direction = 'in' order by at desc`, [workspace])).rows,
+    /** Marks one email as read, or every email of a case. */
+    markRead: (ws: string, what: { message: string } | { caseId: string }) =>
+      "message" in what
+        ? db.query(`update messages set read_at = now() where workspace_id = $1 and id = $2 and read_at is null`, [ws, what.message])
+        : db.query(`update messages set read_at = now() where workspace_id = $1 and case_id = $2 and read_at is null`, [ws, what.caseId]),
+    countNew: async (ws: string) =>
+      (await db.query<{ n: number }>(`select count(*)::int as n from messages where workspace_id = $1 and direction = 'in' and read_at is null`, [ws])).rows[0].n,
+
+    /** Takes a place in today's allowance for one question. */
+    async startQuestion(ws: string, caseId: string, question: string): Promise<string> {
+      return db.transaction(async (sql) => {
+        await sql.query(`select pg_advisory_xact_lock(4749)`);
+        const used = (await sql.query<{ mine: number; all: number }>(
+          `select count(*) filter (where workspace_id = $1)::int as mine, count(*)::int as all from questions where at > now() - interval '24 hours'`, [ws])).rows[0];
+        if (used.mine >= ASK_LIMITS.perVisitor) throw new UserError(`You have asked today's ${ASK_LIMITS.perVisitor} questions. More are free tomorrow.`);
+        if (used.all >= ASK_LIMITS.perDay) throw new UserError("Iris has reached today's question limit. More are free tomorrow.");
+        return (await sql.query<{ id: string }>(`insert into questions (workspace_id, case_id, question) values ($1,$2,$3) returning id::text`, [ws, caseId, question])).rows[0].id;
+      });
+    },
+    answerQuestion: (ws: string, id: string, answer: string, sources: AnswerSource[]) =>
+      db.query(`update questions set answer = $3, sources = $4 where workspace_id = $1 and id = $2`, [ws, id, answer, JSON.stringify(sources)]),
+    listQuestions: async (ws: string, caseId: string) =>
+      (await db.query<Turn>(`select id::text, question, answer, sources from questions where workspace_id = $1 and case_id = $2 and answer is not null order by id`, [ws, caseId])).rows,
     listThread: async (workspace: string, id: string) =>
       (await db.query<Message>(`select ${MESSAGE} from messages where workspace_id = $1 and case_id = $2 order by at, id`, [workspace, id])).rows,
     listEvents: async (workspace: string, id: string) =>

@@ -4,14 +4,16 @@ import { ArrowLeft, Building2, CalendarDays, Mail, MapPin, Shield, type LucideIc
 import Link from "next/link";
 import { useState } from "react";
 import { Follow } from "@/components/shell/follow";
-import { RunTag } from "@/components/shell/run-tag";
+import { MarkRead } from "@/components/shell/mark-read";
 import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tile } from "@/components/ui/tile";
 import { businessLook } from "@/lib/business-icon";
 import { day } from "@/lib/format";
 import { valueLabel } from "@/lib/reasons";
 import { TABS, type Tab } from "@/lib/tabs";
-import type { Case, CaseEvent, Message, Role, SourceRef } from "@/lib/types";
+import type { Case, CaseEvent, Message, Role, SourceRef, Turn } from "@/lib/types";
+import { suggestions } from "@/lib/suggestions";
+import { AskIris } from "./ask-iris";
 import { Brief } from "./brief";
 import { Emails } from "./emails";
 import { Entry } from "./entry";
@@ -26,7 +28,7 @@ export type NextFile = { id: string; insured: string; business: string | null } 
 export type ThreadItem = Omit<Message, "at"> & { at: string };
 export type RecordItem = Omit<CaseEvent, "at"> & { at: string; /** The same moment in milliseconds. */ t: number };
 
-type Props = { file: CaseFile; role: Role; next: NextFile; initialTab: Tab; thread: ThreadItem[]; events: RecordItem[]; stalled: boolean };
+type Props = { file: CaseFile; role: Role; next: NextFile; initialTab: Tab; thread: ThreadItem[]; events: RecordItem[]; turns: Turn[]; /** A document to open with, when someone came for it. */ initialDoc: string | null; stalled: boolean };
 
 /** Where to look first: what a person has to check, then what holds the file, then the first fact. */
 const firstSource = ({ data }: CaseFile): SourceRef | null => {
@@ -38,12 +40,12 @@ const Meta = ({ icon: Icon, label, children }: { icon: LucideIcon; label: string
   <li className="flex items-center gap-1.5" title={label}><Icon className="size-4 shrink-0 text-[#a8a298]" strokeWidth={1.75} aria-hidden="true" /><span className="sr-only">{label}: </span>{children}</li>
 );
 
-export function CaseView({ file, role, next, initialTab, thread, events, stalled }: Props) {
+export function CaseView({ file, role, next, initialTab, thread, events, turns, initialDoc, stalled }: Props) {
   const { data, status } = file;
   const [tab, setTab] = useState<Tab>(initialTab);
-  const [picked, setPicked] = useState<SourceRef | null>(null);
+  const [picked, setPicked] = useState<SourceRef | null>(() => { const d = data.documents.find((x) => x.id === initialDoc); return d ? { doc: d.id, key: "", where: d.name } : null; });
   // On small screens the source covers the page, so it only opens when asked for.
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(picked !== null);
   const source = picked ?? firstSource(file);
   const show = (ref: SourceRef) => { setPicked(ref); setSheetOpen(true); };
   const working = status === "working";
@@ -67,11 +69,11 @@ export function CaseView({ file, role, next, initialTab, thread, events, stalled
   return (
     <div className={beside ? "xl:grid xl:h-dvh xl:grid-cols-[minmax(0,1fr)_minmax(420px,40%)]" : ""}>
       <Follow id={file.id} on={(working && !stalled) || status === "waiting_broker"} />
-      <div className="relative px-5 py-7 md:px-10 xl:overflow-y-auto">
-        <div className="mx-auto max-w-[840px]">
-          <div className="mb-5 flex items-center justify-between gap-4">
-            <Link href="/work" className="flex items-center gap-1.5 text-sm text-soft transition-colors hover:text-ink"><ArrowLeft className="size-4" />My work</Link>
-            <RunTag run={data.run} />
+      <div className="relative flex min-h-[calc(100dvh-7rem)] flex-col px-5 pt-7 md:min-h-dvh md:px-10 xl:min-h-0 xl:overflow-y-auto">
+        {thread.some((m) => m.direction === "in" && !m.read) ? <MarkRead caseId={file.id} /> : null}
+        <div className="mx-auto w-full max-w-[840px]">
+          <div className="mb-5">
+            <Link href="/work" className="flex w-fit items-center gap-1.5 text-sm text-soft transition-colors hover:text-ink"><ArrowLeft className="size-4" />My work</Link>
           </div>
           <div className="flex items-center gap-3.5"><Tile {...businessLook(data.business)} className="size-11" /><h1 className="text-[28px] leading-tight font-semibold tracking-[-0.025em] text-balance">{data.insured}</h1></div>
           <ul className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[15px]">
@@ -96,10 +98,11 @@ export function CaseView({ file, role, next, initialTab, thread, events, stalled
               <TabsContent value="brief" className="pt-8 text-base"><Brief file={file} role={role} next={next} selected={source} onSource={show} onEmails={() => changeTab("emails")} brokerLink={thread.findLast((m) => m.link)?.link ?? null} /></TabsContent>
               <TabsContent value="entry" className="rise pt-8 text-base"><Entry file={file} selected={source} onSource={show} /></TabsContent>
               <TabsContent value="emails" className="rise pt-8 text-base"><Emails file={file} role={role} thread={thread} /></TabsContent>
-              <TabsContent value="record" className="rise pt-8 text-base"><Record id={file.id} events={events} /></TabsContent>
+              <TabsContent value="record" className="rise pt-8 text-base"><Record id={file.id} events={events} saved={data.run.mode === "recorded"} /></TabsContent>
             </Tabs>
           )}
         </div>
+        {beside && !watching ? <AskIris id={file.id} insured={data.insured} documents={data.documents} turns={turns} suggestions={suggestions(file)} selected={picked} onSource={show} onTab={changeTab} /> : null}
       </div>
       {beside ? <SourcePanel caseId={file.id} documents={data.documents} source={source} onSelect={setPicked} open={sheetOpen} onClose={() => setSheetOpen(false)} /> : null}
     </div>

@@ -6,7 +6,7 @@ import { limitsBehind } from "@/lib/limits";
 import type { Case, Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { valueLabel } from "@/lib/reasons";
-import { hoursOpen, rowFor } from "@/lib/work";
+import { assigneeOf, hoursOpen, rowFor } from "@/lib/work";
 import { workingTime } from "@/lib/working-time";
 import { Why } from "./why";
 
@@ -21,7 +21,7 @@ export function FileTable({ files, role, mine = false }: { files: Case[]; role: 
   return (
     <div className="overflow-hidden rounded-xl bg-white shadow-lift">
       <div className={cn("hidden h-11 items-center gap-x-4 border-b bg-paper px-4 text-[13px] text-soft xl:grid", COLUMNS)} aria-hidden="true">
-        <span>Submission</span><span>Value</span><span>Cover starts</span><span>Iris Recommendation</span><span>Now with</span><span />
+        <span>Submission</span><span>Value</span><span>Cover starts</span><span>Iris Recommendation</span><span>Assigned to</span><span />
       </div>
       <ul className="stagger">{files.map((file) => <Row key={file.id} file={file} role={role} mine={mine} />)}</ul>
     </div>
@@ -41,6 +41,7 @@ function Cell({ top, under, className }: { top: React.ReactNode; under: React.Re
 function Row({ file, role, mine }: { file: Case; role: Role; mine: boolean }) {
   const { data } = file;
   const row = rowFor(file, role);
+  const person = assigneeOf(file);
   const tab = role === "compliance" ? "?tab=record" : mine && role === "assistant" && data.draft && !data.tasks.length ? "?tab=emails" : "";
   const href = `/cases/${file.id}${tab}`;
   return (
@@ -52,7 +53,7 @@ function Row({ file, role, mine }: { file: Case; role: Role; mine: boolean }) {
         <Cell top={<span className="xl:whitespace-nowrap">{data.assessment ? valueLabel(data) : "Reading"}</span>} under={data.assessment ? `${data.locations} ${data.locations === 1 ? "location" : "locations"}` : ""} />
         <Cell top={data.startDate ? shortDay(data.startDate) : "Not known"} under={data.startDate ? `in ${daysTo(data.startDate)} days` : ""} />
         <Why outcome={row.outcome} label={row.label} tone={row.tone} short={row.short} reason={row.reason} limits={limitsBehind(data.assessment?.checks ?? [])} />
-        <Cell top={<span className="truncate" title={mine ? undefined : row.holder}>{mine ? "You" : file.status === "working" ? "Iris" : row.title}</span>}
+        <Cell top={<span className={cn("truncate", !person && "text-person-ink")} title={person?.title}>{mine ? "You" : person?.name ?? "Unassigned"}</span>}
           under={<span title={`Working hours since ${weekday(file.receivedAt)}. Monday to Friday, 9 to 5 Eastern.`}>{file.decision ? "after" : "open"} {workingTime(hoursOpen(file))}</span>} />
         <span className={cn(buttonVariants({ variant: "secondary" }), "col-span-2 h-10 px-0 group-hover:bg-ink group-hover:text-white xl:col-span-1 xl:h-9 xl:w-full")}>{row.action}</span>
     </li>

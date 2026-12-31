@@ -1,11 +1,12 @@
 "use client";
 
-import { Check, FileSpreadsheet, FileText, Info, Mail, Repeat2, X, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, FileSpreadsheet, FileText, Info, Mail, Repeat2, X, type LucideIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { switchRole } from "@/app/actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Section } from "@/components/ui/section";
 import { Slide } from "@/components/ui/slide";
+import { Tag } from "@/components/ui/tag";
 import { Tile } from "@/components/ui/tile";
 import { About } from "@/components/ui/tip";
 import type { Gap } from "@/engine/assess";
@@ -78,20 +79,20 @@ export function Brief({ file, role, next, selected, onSource, onEmails, brokerLi
         : <Blocked file={file} role={role} onEmails={onEmails} brokerLink={brokerLink} />}
 
       <Section title="Key facts" aside="Select one to see its source">
-        <ul className="-mx-3 -mt-1 grid gap-y-1 sm:grid-cols-2">
+        <ul className="overflow-hidden rounded-xl bg-white shadow-lift">
           {data.facts.map((fact) => {
             const { source } = fact;
             const on = Boolean(sameRef(source, selected));
             const file = data.documents.find((d) => d.id === source?.doc);
             const Icon = docIcon(file);
             return (
-              <li key={fact.id}>
+              <li key={fact.id} className="border-b border-[#f1efec] last:border-b-0">
                 <button type="button" disabled={!source} aria-pressed={on} onClick={() => source && onSource(source)}
-                  className={cn("relative isolate flex h-full w-full flex-col items-start rounded-lg px-3 py-2.5 text-left transition-colors enabled:cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand", !on && "enabled:hover:bg-paper")}>
-                  {on ? <Slide id="fact-here" className="rounded-lg bg-brand-tint" /> : null}
+                  className={cn("group relative isolate grid w-full gap-x-5 gap-y-1 px-5 py-3.5 text-left transition-colors enabled:cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand sm:grid-cols-[132px_minmax(0,1fr)_auto] sm:items-center", !on && "enabled:hover:bg-paper")}>
+                  {on ? <Slide id="fact-here" className="bg-brand-tint shadow-[inset_3px_0_0_var(--brand)]" /> : null}
                   <span className="text-sm text-soft">{fact.label}</span>
-                  <span className="mt-0.5"><span className="font-medium tabular-nums">{fact.value}</span>{fact.note ? <span className="block text-sm text-soft">{fact.note}</span> : null}</span>
-                  {file ? <span className="mt-1 flex items-center gap-1.5 text-[13px] text-soft"><Icon className={cn("size-3.5", file.kind === "sheet" ? "text-[#047857]" : "text-[#c2410c]")} strokeWidth={1.75} aria-hidden="true" />{file.name}</span> : null}
+                  <span className="min-w-0"><span className="block text-[15px] font-medium tabular-nums">{fact.value}</span>{fact.note ? <span className="block text-[13px] leading-5 text-balance text-soft">{fact.note}</span> : null}</span>
+                  {file ? <span className={cn("flex items-center gap-1.5 text-[13px] text-soft transition-colors group-hover:text-ink", on && "text-brand group-hover:text-brand")}><Icon className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />{file.name.replace(/\.\w+$/, "")}<ChevronRight className="size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" /></span> : null}
                 </button>
               </li>
             );
@@ -122,21 +123,20 @@ function Summary({ text }: { text: string }) {
 /** The limits behind the recommendation: the file's figure beside the guide's. */
 function Limits({ failed, passed }: { failed: Limit[]; passed: Limit[] }) {
   return (
-    <div className="mt-6 rounded-xl bg-paper px-5 py-3">
-    <table className="w-full text-left text-[15px] tabular-nums">
-      <thead className="text-[13px] text-soft"><tr><th className="py-2 pr-3 font-normal">Limit checked</th><th className="py-2 pr-3 font-normal">This file</th><th className="py-2 font-normal">Limit</th></tr></thead>
-      <tbody>
-        {[...failed, ...passed].map((l) => (
-          <tr key={l.name} className="align-top">
-            <th scope="row" className="py-2.5 pr-3 font-normal"><span className="flex gap-2.5">
-              {l.ok ? <Check className="mt-1 size-4 shrink-0 text-quote" strokeWidth={2.25} aria-hidden="true" /> : <X className="mt-1 size-4 shrink-0 text-decline" strokeWidth={2.25} aria-hidden="true" />}
-              <span><span className="sr-only">{l.ok ? "Passed: " : "Failed: "}</span>{l.name}</span></span></th>
-            <td className={cn("py-2.5 pr-3 font-medium", !l.ok && "text-decline")}>{l.actual}</td>
-            <td className="py-2.5 text-soft">{l.limit}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="mt-6 overflow-hidden rounded-xl bg-white shadow-lift">
+      <table className="w-full text-left text-[15px] tabular-nums">
+        <thead className="border-b bg-paper text-[13px] text-soft"><tr>{["Rule", "This file", "Limit", "Result"].map((h) => <th key={h} className="h-10 pr-3 font-normal first:pl-5 last:w-px last:pr-5">{h}</th>)}</tr></thead>
+        <tbody>
+          {[...failed, ...passed].map((l) => (
+            <tr key={l.name} className="border-b border-[#f1efec] last:border-b-0">
+              <th scope="row" className="py-3.5 pr-3 pl-5 font-medium">{l.name}</th>
+              <td className={cn("py-3.5 pr-3", !l.ok && "font-semibold text-decline")}>{l.actual}</td>
+              <td className="py-3.5 pr-3 text-soft">{l.limit}</td>
+              <td className="py-3.5 pr-5"><Tag tone={l.ok ? "quote" : "decline"} icon={l.ok ? Check : X}>{l.ok ? "Passed" : "Failed"}</Tag></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

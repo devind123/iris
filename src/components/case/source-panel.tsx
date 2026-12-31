@@ -66,10 +66,10 @@ function Pages({ caseId, doc, marks }: { caseId: string; doc: Extract<Doc, { kin
         <div key={i} className="relative overflow-hidden rounded-lg bg-white shadow-lift" style={{ aspectRatio: "8.5 / 11" }}>
           {/* The page is private to this visitor, so it can't go through the image optimiser. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/api/cases/${caseId}/docs/${doc.id}/${i + 1}`} alt={`${doc.name}, page ${i + 1}`} className="block w-full" />
+          <img src={`/api/cases/${caseId}/docs/${doc.id}/${i + 1}?v=2`} alt={`${doc.name}, page ${i + 1}`} className="block w-full" />
           {boxes.filter((b) => b.page === i + 1).map(({ mark, x, y, w, h }) => (
             <motion.span key={mark} data-marked initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.35, ease: [0.2, 0.7, 0.2, 1] }}
-              className="absolute rounded-[3px] bg-[#a5a8ff]/30 shadow-[0_0_0_2px_var(--brand)] mix-blend-multiply" style={{ left: `${x - 0.6}%`, top: `${y - 0.35}%`, width: `${w + 1.2}%`, height: `${h + 0.7}%` }} />
+              className="absolute rounded-[3px] bg-[#a5a8ff]/30 shadow-[0_0_0_1.5px_var(--brand)] mix-blend-multiply" style={{ left: `${x - 0.6}%`, top: `${y - 0.35}%`, width: `${w + 1.2}%`, height: `${h + 0.7}%` }} />
           ))}
         </div>
       ))}

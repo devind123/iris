@@ -10,7 +10,7 @@ import { ACTION_LABEL } from "@/lib/format";
 import { HOLD_ICON, OUTCOME_ICON } from "@/lib/icons";
 import { simulatedMonth, SIMULATED, type Timeline } from "@/lib/simulated-month";
 import type { Case } from "@/lib/types";
-import { hoursOpen, rowFor, summarise } from "@/lib/work";
+import { assigneeOf, hoursOpen, rowFor, summarise } from "@/lib/work";
 import { HOURS_PER_DAY, percentile, workingHours, workingTime } from "@/lib/working-time";
 import { session } from "@/server/session";
 
@@ -45,7 +45,7 @@ function Workspace({ cases, times }: { cases: Case[]; times: Times }) {
   const sum = summarise(cases);
   const reads = times.filter((t) => t.seconds > 0 && t.untouched).map((t) => t.seconds);
   const open = cases.filter((c) => c.status !== "decided");
-  const holders = Map.groupBy(open, (c) => rowFor(c, "compliance").title);
+  const holders = Map.groupBy(open, (c) => assigneeOf(c)?.name ?? "Unassigned");
   const outcomes = Map.groupBy(cases, (c) => rowFor(c, "compliance").outcome);
   const count = (key: "quote" | "refer" | "decline" | "hold") => outcomes.get(key)?.length ?? 0;
   const files = cases.map((file) => ({ file, row: rowFor(file, "compliance"), hours: hoursOpen(file), time: times.find((t) => t.id === file.id) })).toSorted((a, b) => b.hours - a.hours);
@@ -61,7 +61,7 @@ function Workspace({ cases, times }: { cases: Case[]; times: Times }) {
       ]} />
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Open files, by who has them">
+        <Card title="Open files by person">
           <Bars unit="file" rows={[...holders].map(([name, list]) => ({ name, count: list.length, color: "var(--brand)" })).toSorted((a, b) => b.count - a.count)} />
         </Card>
         <Card title="What Iris recommends" about="Every file in this workspace. Iris gives no recommendation while a missing detail could change it.">
@@ -76,12 +76,12 @@ function Workspace({ cases, times }: { cases: Case[]; times: Times }) {
         <h2 className="flex items-center gap-1.5 px-6 pt-6 pb-4 text-[15px] leading-5 font-semibold tracking-[-0.01em]">Every file <About about="every file">{HOURS} Sample files are given their arrival time when you first open Iris.</About></h2>
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Every file">
           <table className="w-full min-w-[760px] text-left text-sm tabular-nums">
-            <thead className="bg-paper text-[13px] text-soft"><tr>{["Submission", "Now with", "Iris took", "First reply", "Working hours"].map((h) => <th key={h} className="h-10 px-6 font-normal">{h}</th>)}</tr></thead>
+            <thead className="bg-paper text-[13px] text-soft"><tr>{["Submission", "Assigned to", "Iris took", "First reply", "Working hours"].map((h) => <th key={h} className="h-10 px-6 font-normal">{h}</th>)}</tr></thead>
             <tbody className="stagger">
               {files.map(({ file, row, hours, time }) => (
                 <tr key={file.id} className="transition-colors hover:bg-paper">
                   <td className="h-12 px-6 font-medium"><Link href={`/cases/${file.id}?tab=record`} prefetch={false} className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">{file.data.insured}</Link></td>
-                  <td className="px-6">{file.decision ? <Tag tone={file.decision.action} icon={OUTCOME_ICON[file.decision.action]}>{row.title}</Tag> : row.title}</td>
+                  <td className="px-6">{file.decision ? <Tag tone={file.decision.action} icon={OUTCOME_ICON[file.decision.action]}>{row.title}</Tag> : assigneeOf(file)?.name ?? "Unassigned"}</td>
                   <td className="px-6">{time?.seconds ? seconds(time.seconds) : "Working"}</td>
                   <td className="px-6">{time?.firstReply ? workingTime(workingHours(time.arrived, time.firstReply)) : <span className="text-soft">Not yet</span>}</td>
                   <td className="w-[32%] px-6"><span className="flex items-center gap-3"><span className="h-2 flex-1 rounded-full bg-secondary" aria-hidden="true"><span className="grow-x block h-full rounded-full" style={{ width: `${(hours / longest) * 100}%`, background: file.decision ? "#a8a29e" : "var(--brand)" }} /></span><span className="w-[92px] shrink-0 text-right">{workingTime(hours)}</span></span></td>

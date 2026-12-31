@@ -90,5 +90,11 @@ export type Message = {
   id: string; caseId: string; direction: "in" | "out"; sender: string; recipient: string; subject: string; body: string; attachments: string[]; at: Date;
   /** The broker's private link, on requests that have one. */
   link: string | null;
+  /** False until someone opens it. */
+  read: boolean;
 };
+/** Where an answer came from: a place in a document, or another part of the case. */
+export type AnswerSource = { ref: SourceRef } | { tab: "brief" | "emails" | "record"; label: string };
+/** One question about a file, and what Iris answered. */
+export type Turn = { id: string; question: string; answer: string; sources: AnswerSource[] };
 export type CaseEvent = { id: string; at: Date; actor: string; title: string; detail: string | null };

@@ -62,6 +62,21 @@ create index if not exists live_runs_at on live_runs (at);
 alter table cases drop constraint if exists cases_status_check;
 alter table cases add constraint cases_status_check check (status in ('working','failed','blocked','waiting_broker','ready','decided'));
 alter table messages add column if not exists link text;
+-- When someone in the workspace first opened the email. Empty means it is still new.
+alter table messages add column if not exists read_at timestamptz;
+-- Questions people ask Iris about a file. A question with no answer still counts towards the limit.
+create table if not exists questions (
+  id bigint generated always as identity primary key,
+  workspace_id uuid not null,
+  case_id text not null,
+  question text not null,
+  answer text,
+  sources jsonb not null default '[]',
+  at timestamptz not null default now(),
+  foreign key (workspace_id, case_id) references cases(workspace_id, id)
+);
+create index if not exists questions_at on questions (at);
+create index if not exists questions_case on questions (workspace_id, case_id, id);
 -- A broker's private link. The token is random and the link expires.
 create table if not exists broker_links (
   token text primary key,
