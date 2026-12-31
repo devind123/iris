@@ -49,6 +49,7 @@ describe("the shared AI allowance", () => {
     })()).rejects.toThrow("allowance is used up");
     expect(opened).toBe(LIVE_LIMITS.perNetwork);
     expect(await store.liveRunsLeft({ workspace: ws, network: "one" })).toBe(0);
+    expect(await store.sharedRuns()).toEqual({ left: LIVE_LIMITS.perDay - LIVE_LIMITS.perNetwork, of: LIVE_LIMITS.perDay });
     expect(await store.liveRunsLeft({ workspace: ws, network: "two" })).toBe(LIVE_LIMITS.perVisitor);
   });
   it("counts the steps after a person's answer apart from live runs", async () => {

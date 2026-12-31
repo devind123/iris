@@ -73,8 +73,8 @@ export function Rail({ role, files, liveRuns, newEmails, collapsed, onToggle }: 
       </nav>
 
       <div className="md:mt-auto md:pt-4">
-        <p className={cn("mb-2 hidden items-center gap-2 px-2.5 text-[13px] text-soft md:flex", hide)} title="A live run has the agents read a submission. The AI is free, so runs are limited.">
-          <Zap className="size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />{liveRuns.left || "No"} live {liveRuns.left === 1 ? "run" : "runs"} left today
+        <p className={cn("mb-2 hidden items-center gap-2 px-2.5 text-[13px] text-soft md:flex", hide)} title="A live run has the agents read a submission. Everyone shares this number, and one person can start up to 8 a day.">
+          <Zap className="size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />{liveRuns.left} of {liveRuns.of} live runs left today
         </p>
         <DropdownMenu>
           <DropdownMenuTrigger className={cn("flex w-full cursor-pointer items-center gap-2.5 rounded-md p-1.5 text-left transition-colors hover:bg-[#f1f0ee] focus-visible:outline-2 focus-visible:outline-brand", pending && "opacity-60", collapsed && "md:justify-center")}>

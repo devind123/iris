@@ -119,6 +119,12 @@ export function createStore(db: Db) {
       return Math.max(0, Math.min(LIVE_LIMITS.perVisitor - used.mine, LIVE_LIMITS.perNetwork - used.near, LIVE_LIMITS.perDay - used.all));
     },
 
+    /** What is left of the allowance everyone shares. This is the number on screen. */
+    async sharedRuns() {
+      const { all } = (await db.query<{ all: number }>(`select count(*)::int as all from live_runs where kind = 'start' and at > now() - interval '24 hours'`)).rows[0];
+      return { left: Math.max(0, LIVE_LIMITS.perDay - all), of: LIVE_LIMITS.perDay };
+    },
+
     /** Puts a file back to the agent after a run failed or died. It counts as a live run. */
     async restart(who: Who, id: string) {
       await db.transaction(async (sql) => {

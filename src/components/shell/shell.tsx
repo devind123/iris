@@ -9,7 +9,7 @@ import { Rail } from "./rail";
 
 /** What the side panel and search need to know about a file. */
 export type FileLink = { id: string; insured: string; business: string | null; broker: string; label: string; tone: Tone; outcome: Row["outcome"]; mine: boolean };
-export type LiveRuns = { left: number };
+export type LiveRuns = { left: number; of: number };
 
 type Props = { role: Role; files: FileLink[]; liveRuns: LiveRuns; newEmails: number; startCollapsed: boolean; children: React.ReactNode };
 
