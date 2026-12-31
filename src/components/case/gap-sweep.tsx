@@ -23,6 +23,8 @@ const naming = (parts: { route: Decider }[]) => {
 export function GapSweep({ gap }: { gap: Gap }) {
   const [run, setRun] = useState(0);
   const blocking = gap.result === "blocking";
+  // When answers differ the chart already says so, and the sentence is for screen readers.
+  const shows = blocking && !gap.mandatory && gap.sweep !== null && !gap.finding.includes("also depends");
   const scale = gap.sweep?.kind === "scale" ? gap.sweep : null;
   return (
     <div className="rounded-xl bg-white p-5 shadow-lift">
@@ -32,7 +34,7 @@ export function GapSweep({ gap }: { gap: Gap }) {
       </div>
       {scale ? <Scale key={run} sweep={scale} /> : gap.sweep?.kind === "options" ? <Options sweep={gap.sweep} /> : null}
       <div className="mt-3 flex items-start justify-between gap-6">
-        <p className="max-w-[56ch] text-soft">{gap.finding}{gap.evidence ? ` Based on: ${gap.evidence}.` : ""}</p>
+        <p className="max-w-[56ch] text-soft">{shows ? <span className="sr-only">{gap.finding}</span> : gap.finding}{gap.evidence ? ` From ${gap.evidence}.` : ""}</p>
         {scale ? (
           <button type="button" onClick={() => setRun((n) => n + 1)} className="flex shrink-0 items-center gap-1.5 rounded px-1 text-sm text-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-brand" aria-label={`Replay the test for ${gap.field.toLowerCase()}`}>
             <RotateCcw className="size-3.5" />Replay
@@ -46,7 +48,7 @@ export function GapSweep({ gap }: { gap: Gap }) {
 function Options({ sweep }: { sweep: Extract<Sweep, { kind: "options" }> }) {
   const name = naming(sweep.options);
   return (
-    <ul className="mt-5 grid gap-1 sm:auto-cols-fr sm:grid-flow-col">
+    <ul className="stagger mt-5 grid gap-1 sm:auto-cols-fr sm:grid-flow-col">
       {sweep.options.map((o) => (
         <li key={o.label}><span className="figure mb-1.5 block text-soft">{o.label}</span><span className={cn("block rounded-sm px-3 py-2 text-sm", TONE[o.outcome])}>{name(o)}</span></li>
       ))}
@@ -84,7 +86,9 @@ function Scale({ sweep }: { sweep: Extract<Sweep, { kind: "scale" }> }) {
         ))}
         <span className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-ink" style={{ left }} />
       </div>
-      <div className="figure mt-1.5 flex justify-between text-soft"><span>{from}</span><span>{to}</span></div>
+      <div className="figure mt-1.5 flex gap-0.5 text-soft">
+        {segments.map((s, i) => <span key={s.from} style={{ flexGrow: s.to - s.from + 1 }} className="flex min-w-0 basis-0 justify-between"><span>{i === 0 || (s.to - s.from + 1) / (to - from + 1) > 0.14 ? s.from : ""}</span>{i === segments.length - 1 ? <span>{to}</span> : null}</span>)}
+      </div>
     </div>
   );
 }

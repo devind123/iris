@@ -29,7 +29,7 @@ export function SourcePanel({ caseId, documents, source, onSelect, open, onClose
 
   if (!doc) return null;
   return (
-    <aside aria-label="Source document" className={cn("min-w-0 bg-muted xl:static xl:flex xl:h-dvh xl:flex-col xl:border-l", open ? "fixed inset-0 z-40 flex flex-col" : "hidden")}>
+    <aside aria-label="Source document" className={cn("rise min-w-0 bg-muted xl:static xl:flex xl:h-dvh xl:flex-col xl:border-l", open ? "fixed inset-0 z-40 flex flex-col" : "hidden")}>
       <div className="flex items-start gap-2 border-b px-5 py-3">
         <div className="flex flex-1 flex-wrap gap-1" role="group" aria-label="Documents">
           {documents.map((d) => (

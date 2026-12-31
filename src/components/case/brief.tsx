@@ -1,10 +1,11 @@
 "use client";
 
 import { Check, FileSpreadsheet, FileText, Info, Mail, Repeat2, X, type LucideIcon } from "lucide-react";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { switchRole } from "@/app/actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tile } from "@/components/ui/tile";
+import { About } from "@/components/ui/tip";
 import type { Gap } from "@/engine/assess";
 import { ACTION_LABEL } from "@/lib/format";
 import { HOLD_ICON, OUTCOME_TILE } from "@/lib/icons";
@@ -32,10 +33,10 @@ export function Brief({ file, role, next, selected, onSource, onEmails, brokerLi
   const shown = gaps.filter((g) => g.result !== "not_needed");
   const deciding = status === "ready" || status === "decided";
   return (
-    <div className="space-y-10 pb-16">
+    <div className="stagger space-y-10 pb-16">
       <section className="overflow-hidden rounded-xl bg-white shadow-lift">
         <div className="flex gap-4 p-5">
-          {verdict ? <Tile {...OUTCOME_TILE[verdict]} /> : <Tile icon={HOLD_ICON} hue={status === "waiting_broker" ? "neutral" : "yellow"} />}
+          {verdict ? <Tile key={`${status}${verdict}`} {...OUTCOME_TILE[verdict]} className="pop" /> : <Tile icon={HOLD_ICON} hue={status === "waiting_broker" ? "neutral" : "yellow"} />}
           <div className="min-w-0 flex-1">
             <h2 className="text-[22px] leading-10 font-semibold tracking-[-0.02em]">
               {status === "decided" && file.decision ? `Decided: ${ACTION_LABEL[file.decision.action].toLowerCase()}`
@@ -44,10 +45,10 @@ export function Brief({ file, role, next, selected, onSource, onEmails, brokerLi
             </h2>
             <p>
               {status === "decided" && recommendation ? `Iris recommended ${ACTION_LABEL[recommendation.action].toLowerCase()}. ` : ""}
-              {recommendation ? (failed.length ? recommendation.short : recommendation.reason) : `${holding === 1 ? "One missing detail decides" : `${holding} missing details decide`} the outcome, so Iris is not guessing.`}
+              {recommendation ? (failed.length ? recommendation.short : recommendation.reason) : `${holding === 1 ? "One missing detail decides" : `${holding} missing details decide`} the outcome.`}
               {unverified && status === "ready" ? ` ${unverified === 1 ? "One value is" : `${unverified} values are`} unverified.` : ""}
             </p>
-            {data.summary ? <p className="mt-2 max-w-[68ch] text-[15px] leading-relaxed text-soft">{data.summary}</p> : null}
+            {data.summary ? <Summary text={data.summary} /> : null}
           </div>
         </div>
         {failed.length ? <Limits failed={failed} passed={passed} /> : null}
@@ -65,9 +66,9 @@ export function Brief({ file, role, next, selected, onSource, onEmails, brokerLi
 
       {shown.length ? (
         <section>
-          <h2 className="mb-3 text-[17px] font-semibold tracking-[-0.015em]">Open gaps, and whether they matter</h2>
+          <h2 className="mb-3 text-[17px] font-semibold tracking-[-0.015em]">Open gaps</h2>
           <div className="space-y-4">{shown.map((gap) => <GapSweep key={gap.id} gap={gap} />)}</div>
-          {unneeded.length ? <p className="mt-4 text-sm text-soft">Also unknown, but it can&apos;t change the decision and isn&apos;t needed later: {list(unneeded)}.</p> : null}
+          {unneeded.length ? <p className="mt-4 text-sm text-soft">Unknown but not needed: {list(unneeded)}.</p> : null}
         </section>
       ) : (
         <p className="flex gap-2.5"><Check className="mt-1 size-4 shrink-0 text-quote" strokeWidth={2.25} aria-hidden="true" /><span>No open gaps.{unneeded.length ? <span className="text-soft"> Unknown but not needed: {list(unneeded)}.</span> : null}</span></p>
@@ -79,7 +80,7 @@ export function Brief({ file, role, next, selected, onSource, onEmails, brokerLi
 
       <section>
         <h2 className="mb-1 text-[17px] font-semibold tracking-[-0.015em]">Key facts</h2>
-        <p className="mb-3 text-sm text-soft">Read from what {data.broker.firm} sent. Select one to see it in the document.</p>
+        <p className="mb-3 text-sm text-soft">Select one to see its source.</p>
         <ul className="overflow-hidden rounded-xl bg-white shadow-lift">
           {data.facts.map((fact) => {
             const { source } = fact;
@@ -108,6 +109,18 @@ export function Brief({ file, role, next, selected, onSource, onEmails, brokerLi
 const docIcon = (doc: Doc | undefined) => (doc?.kind === "sheet" ? FileSpreadsheet : doc?.kind === "email" ? Mail : FileText);
 const list = (gaps: Gap[]) => gaps.map((g) => `${g.field.toLowerCase()}${g.subject ? ` of the ${g.subject.split(",")[0].toLowerCase()}` : ""}`).join(", ");
 
+/** The brief writer's summary, folded to two lines when it runs long. */
+function Summary({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 150;
+  return (
+    <div className="mt-2 max-w-[68ch] text-[15px] leading-relaxed text-soft">
+      <p className={cn(long && !open && "line-clamp-2")}>{text}</p>
+      {long ? <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mt-0.5 cursor-pointer rounded text-sm font-medium text-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-brand">{open ? "Less" : "More"}</button> : null}
+    </div>
+  );
+}
+
 /** The limits behind the recommendation: the file's figure beside the guide's. */
 function Limits({ failed, passed }: { failed: Limit[]; passed: Limit[] }) {
   return (
@@ -134,8 +147,7 @@ function Note({ icon, text, why, sources, data, selected, onSource }: { icon: Lu
     <li className="flex gap-3 border-b px-4 py-3.5 last:border-b-0">
       <Tile icon={icon} hue="indigo" className="size-7 rounded-md [&>svg]:size-4" />
       <div className="min-w-0 flex-1">
-        <p>{text}</p>
-        {why ? <p className="mt-0.5 text-[15px] text-soft">{why}</p> : null}
+        <p>{text}{why ? <> <About about="which source Iris trusts">{why}</About></> : null}</p>
         {sources.length ? (
           <div className="mt-2 flex flex-wrap gap-2">
             {sources.map((s) => {
@@ -161,9 +173,9 @@ function Blocked({ file, role, onEmails, brokerLink }: { file: CaseFile; role: R
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white p-5 shadow-lift">
       <p className="max-w-[62ch]">
-        {waiting ? `The request is with ${file.data.broker.firm}. The file moves on when they reply.`
-          : role === "assistant" ? "A request to the broker is drafted and ready for you to approve."
-          : "A request to the broker is drafted. An assistant needs to approve it."}
+        {waiting ? `Waiting for ${file.data.broker.firm} to reply.`
+          : role === "assistant" ? "A question for the broker is ready for you to approve."
+          : "A question for the broker is with an assistant to approve."}
       </p>
       {waiting ? (brokerLink ? <a href={brokerLink} target="_blank" className={buttonVariants({ variant: "outline", size: "lg", className: "px-4" })}>Answer as the broker</a> : null) : role === "assistant"
         ? <Button size="lg" className="px-4" onClick={onEmails}>Review the request</Button>

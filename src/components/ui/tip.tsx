@@ -22,7 +22,7 @@ export function Mark({ says, className, style }: { says: string; className?: str
 export function About({ about, children }: { about: string; children: React.ReactNode }) {
   return (
     <Popover.Root>
-      <Popover.Trigger openOnHover delay={120} aria-label={`About ${about}`} className="relative grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-[#8a857d] transition-colors after:absolute after:-inset-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand">
+      <Popover.Trigger openOnHover delay={120} aria-label={`About ${about}`} className="relative inline-grid size-5 align-[-4px] shrink-0 cursor-pointer place-items-center rounded-full text-[#8a857d] transition-colors after:absolute after:-inset-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand">
         <Info className="size-3.5" strokeWidth={2} />
       </Popover.Trigger>
       <Popover.Portal>

@@ -19,7 +19,7 @@ export type Hue = keyof typeof HUES;
 
 export function Tile({ icon: Icon, hue, className }: { icon: LucideIcon; hue: Hue; className?: string }) {
   return (
-    <span className={cn("grid size-10 shrink-0 place-items-center rounded-lg [&>svg]:size-[18px]", HUES[hue], className)} aria-hidden="true">
+    <span className={cn("grid size-10 shrink-0 place-items-center rounded-lg transition-transform duration-200 ease-(--ease-iris) group-hover:scale-[1.06] [&>svg]:size-[18px]", HUES[hue], className)} aria-hidden="true">
       <Icon strokeWidth={1.9} />
     </span>
   );

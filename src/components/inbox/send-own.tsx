@@ -9,7 +9,7 @@ export function SendOwn() {
   const [state, action, pending] = useActionState(sendOwn, null);
   return (
     <form action={action} className="space-y-6">
-      <p className="rounded-lg border border-input bg-white p-4"><strong className="font-medium">Don&apos;t upload real client data.</strong> This demo uses a free AI service that may keep what it is sent, and people there may read it.</p>
+      <p className="rounded-lg border border-input bg-white p-4"><strong className="font-medium">Don&apos;t upload real client data.</strong> The free AI service may keep it, and people there may read it.</p>
       <div>
         <label htmlFor="insured" className="mb-1.5 block text-sm">Business to insure</label>
         <input id="insured" name="insured" required maxLength={80} autoComplete="off" className="h-10 w-full rounded-lg border border-input bg-white px-3 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />

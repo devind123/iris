@@ -40,15 +40,15 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Inbox</h1>
             <Link href="/inbox/new" className={buttonVariants({ variant: "outline" })}>Send your own</Link>
           </div>
-          <p className="mt-1 text-sm text-soft">A stand-in for submissions@tarnfield.example</p>
+          <p className="mt-1 text-sm text-soft">submissions@tarnfield.example</p>
         </header>
-        <ul className="border-t">
+        <ul className="stagger border-t">
           {messages.map((x) => {
             const status = files.get(x.caseId)?.status;
             return (
               <li key={x.id} className="border-b">
                 <Link href={`/inbox?m=${x.id}`} scroll={false} aria-current={x.id === open?.id ? "true" : undefined}
-                  className={cn("flex gap-3.5 px-5 py-3.5 transition-colors hover:bg-paper focus-visible:bg-paper focus-visible:outline-none", x.id === open?.id && "bg-brand-tint shadow-[inset_2px_0_0_var(--brand)] hover:bg-brand-tint")}>
+                  className={cn("group flex gap-3.5 px-5 py-3.5 transition-colors hover:bg-paper focus-visible:bg-paper focus-visible:outline-none", x.id === open?.id && "bg-brand-tint shadow-[inset_2px_0_0_var(--brand)] hover:bg-brand-tint")}>
                   <Tile {...businessLook(files.get(x.caseId)?.data.business ?? null)} className="mt-0.5" />
                   <span className="min-w-0 flex-1">
                   <span className="flex justify-between gap-3 text-[13px] text-soft"><span className="truncate">{x.sender}</span><span className="figure shrink-0">{time(x.at)}</span></span>
@@ -65,7 +65,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         </ul>
       </section>
       {open && file ? (
-        <article className="relative space-y-3 bg-paper p-3 lg:overflow-y-auto lg:p-4">
+        <article key={open.id} className="stagger relative space-y-3 bg-paper p-3 lg:overflow-y-auto lg:p-4">
           <div className="overflow-hidden rounded-xl bg-white shadow-lift">
             <h2 className="px-5 py-4 text-[20px] leading-snug font-semibold tracking-[-0.02em] lg:px-6">{open.subject}</h2>
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t px-5 py-3.5 lg:px-6">

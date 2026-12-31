@@ -133,8 +133,70 @@
   }
 }
 
+/* Motion. One easing and a few short moves, shared by every page. Things arrive
+   from just below, bars grow from their baseline, and ticks pop. */
+:root {
+  interpolate-size: allow-keywords;
+}
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.4); } }
+@keyframes grow-x { from { transform: scaleX(0); } }
+@keyframes grow-y { from { transform: scaleY(0); } }
+@keyframes iris-ping { 70%, to { opacity: 0; transform: scale(2.1); } }
+@keyframes spin-once { to { transform: rotate(1turn); } }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes iris-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+.rise, .stagger > * { animation: rise 0.45s var(--ease-iris) backwards; }
+.stagger > :nth-child(2) { animation-delay: 45ms; }
+.stagger > :nth-child(3) { animation-delay: 90ms; }
+.stagger > :nth-child(4) { animation-delay: 135ms; }
+.stagger > :nth-child(5) { animation-delay: 180ms; }
+.stagger > :nth-child(6) { animation-delay: 225ms; }
+.stagger > :nth-child(7) { animation-delay: 270ms; }
+.stagger > :nth-child(n + 8) { animation-delay: 315ms; }
+.pop { animation: pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
+.grow-x { transform-origin: left; animation: grow-x 0.8s var(--ease-iris) 0.2s backwards; }
+.grow-y { transform-origin: bottom; animation: grow-y 0.8s var(--ease-iris) 0.2s backwards; }
+[data-reveal="wait"] :is(.grow-x, .grow-y) { animation-play-state: paused; }
+.iris-ping { animation: iris-ping 2s ease-out infinite; }
+.thinking {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: conic-gradient(from 90deg, transparent 15%, var(--brand));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  animation: spin-once 0.9s linear infinite;
+}
+.iris-shimmer {
+  color: transparent;
+  background: linear-gradient(90deg, var(--soft) 35%, #b9b4ff 50%, var(--soft) 65%) 0 0 / 200% 100%;
+  background-clip: text;
+  animation: iris-shimmer 1.8s linear infinite;
+}
+.scanning::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, #4547e826 45%, #4547e84d 50%, #4547e826 55%, transparent);
+  animation: sweep 1.5s ease-in-out infinite;
+}
+.scanning:nth-child(2)::after { animation-delay: 0.2s; }
+.scanning:nth-child(3)::after { animation-delay: 0.4s; }
+.scanning:nth-child(n + 4)::after { animation-delay: 0.6s; }
+details::details-content {
+  height: 0;
+  overflow: clip;
+  transition: height 0.28s var(--ease-iris), content-visibility 0.28s allow-discrete;
+}
+details[open]::details-content { height: auto; }
+
 @media (prefers-reduced-motion: reduce) {
+  .iris-shimmer { color: var(--soft); background: none; }
+  .scanning::after, .iris-ping { display: none; }
   *, *::before, *::after {
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-const EVERY = 1500;
+const EVERY = 1000;
 /** A page left open refreshes now and then anyway, so a run that died is noticed. */
 const ANYWAY = 20_000;
 

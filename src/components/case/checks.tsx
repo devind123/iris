@@ -1,4 +1,5 @@
 import { Check as Tick, ChevronDown, Minus, X } from "lucide-react";
+import { About } from "@/components/ui/tip";
 import type { Check } from "@/engine/assess";
 import { cn } from "@/lib/utils";
 
@@ -10,8 +11,7 @@ export function Checks({ checks, version }: { checks: Check[]; version: string }
   const first = [...of("fired"), ...of("open")];
   return (
     <section>
-      <h2 className="mb-1 text-[17px] font-semibold tracking-[-0.015em]">Rules</h2>
-      <p className="mb-3 text-sm text-soft">Appetite guide version {version}, written by us for this demo. Tarnfield&apos;s own guide would replace it.</p>
+      <div className="mb-3 flex items-center gap-1.5"><h2 className="text-[17px] font-semibold tracking-[-0.015em]">Rules</h2><About about="the rules">Appetite guide version {version}, written by us for this demo. Tarnfield&apos;s own guide would replace it.</About></div>
       <div className="overflow-hidden rounded-xl bg-white shadow-lift">
         {first.length ? <ul>{first.map((c) => <Rule key={c.rule} check={c} />)}</ul> : null}
         <Fold title="passed" checks={of("clear")} />

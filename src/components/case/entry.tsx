@@ -6,8 +6,8 @@ export function Entry({ file, selected, onSource }: { file: CaseFile; selected: 
   return (
     <section className="pb-16">
       <h2 className="text-[17px] font-semibold tracking-[-0.015em]">Drafted for the policy system</h2>
-      <p className="mt-1 mb-4 max-w-[60ch] text-sm text-soft">Nobody needs to retype this. It is saved to the policy system, a stand-in here, once an underwriter decides.</p>
-      <dl className="border-t">
+      <p className="mt-1 mb-4 max-w-[60ch] text-sm text-soft">Saved to the policy system, a stand-in here, once someone decides.</p>
+      <dl className="stagger border-t">
         {file.data.entry.map((f) => (
           <div key={f.label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-4 border-b py-3">
             <dt className="text-soft">{f.label}</dt>

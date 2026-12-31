@@ -2,6 +2,7 @@
 
 import { ChartColumn, ChevronsUpDown, Inbox, ListChecks, PanelLeftClose, PanelLeftOpen, Plus, Zap } from "lucide-react";
 import Link from "next/link";
+import * as motion from "motion/react-client";
 import { usePathname } from "next/navigation";
 import { useTransition } from "react";
 import { switchRole } from "@/app/actions";
@@ -60,11 +61,12 @@ export function Rail({ role, files, liveRuns, collapsed, onToggle }: Props) {
         {links.map(({ href, name, icon: Icon, on, count }) => (
           <Link
             key={href} href={href} aria-current={on ? "page" : undefined} title={collapsed ? name : undefined}
-            className={cn("relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm whitespace-nowrap text-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-brand", on ? "bg-[#e9e8e6] font-medium text-ink" : "hover:bg-[#f1f0ee]", collapsed && "md:justify-center md:px-0")}
+            className={cn("relative isolate flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm whitespace-nowrap text-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-brand", on ? "font-medium text-ink" : "hover:bg-[#f1f0ee]", collapsed && "md:justify-center md:px-0")}
           >
+            {on ? <motion.span layoutId="rail-here" transition={{ duration: 0.3, ease: [0.2, 0.7, 0.2, 1] }} className="absolute inset-0 -z-10 rounded-md bg-[#e9e8e6]" aria-hidden="true" /> : null}
             <Icon className="size-4 shrink-0" strokeWidth={1.75} />
             <span className={cn(hide && "md:sr-only")}>{name}</span>
-            {count > 0 ? <span className={cn("ml-auto grid h-5 min-w-5 place-items-center rounded-full border border-person-line bg-person-tint px-1.5 text-xs font-semibold text-person-ink tabular-nums", hide)}>{count}<span className="sr-only"> waiting for you</span></span> : null}
+            {count > 0 ? <span key={count} className={cn("pop ml-auto grid h-5 min-w-5 place-items-center rounded-full border border-person-line bg-person-tint px-1.5 text-xs font-semibold text-person-ink tabular-nums", hide)}>{count}<span className="sr-only"> waiting for you</span></span> : null}
             {count > 0 && collapsed ? <span className="absolute top-1.5 right-2 hidden size-1.5 rounded-full bg-person md:block" aria-hidden="true" /> : null}
           </Link>
         ))}

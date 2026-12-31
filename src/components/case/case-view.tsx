@@ -24,7 +24,7 @@ export type CaseFile = Omit<Case, "receivedAt">;
 /** The next file waiting for the person who is looking. */
 export type NextFile = { id: string; insured: string; business: string | null } | null;
 export type ThreadItem = Omit<Message, "at"> & { at: string };
-export type RecordItem = Omit<CaseEvent, "at"> & { at: string };
+export type RecordItem = Omit<CaseEvent, "at"> & { at: string; /** The same moment in milliseconds. */ t: number };
 
 type Props = { file: CaseFile; role: Role; next: NextFile; initialTab: Tab; thread: ThreadItem[]; events: RecordItem[]; stalled: boolean };
 
@@ -49,6 +49,15 @@ export function CaseView({ file, role, next, initialTab, thread, events, stalled
   const working = status === "working";
   const read = data.submission !== null;
 
+  // A run plays to its last step before the brief takes over. `before` is how many
+  // steps, and whether a brief, were already here when it began.
+  const [playing, setPlaying] = useState(working);
+  const [before, setBefore] = useState({ steps: working ? 0 : events.length, read: !working && read });
+  if (working && !playing) setPlaying(true);
+  if (!working && !playing && before.steps !== events.length) setBefore({ steps: events.length, read });
+  const watching = playing || working || status === "failed";
+  const beside = read && (!watching || before.read);
+
   const changeTab = (next: Tab) => {
     setTab(next);
     window.history.replaceState(null, "", next === "brief" ? `/cases/${file.id}` : `/cases/${file.id}?tab=${next}`);
@@ -56,7 +65,7 @@ export function CaseView({ file, role, next, initialTab, thread, events, stalled
   const places = data.states.length > 3 ? `${data.states.length} states` : data.states.join(", ");
 
   return (
-    <div className={read ? "xl:grid xl:h-dvh xl:grid-cols-[minmax(0,1fr)_minmax(420px,40%)]" : ""}>
+    <div className={beside ? "xl:grid xl:h-dvh xl:grid-cols-[minmax(0,1fr)_minmax(420px,40%)]" : ""}>
       <Follow id={file.id} on={(working && !stalled) || status === "waiting_broker"} />
       <div className="relative px-5 py-7 md:px-10 xl:overflow-y-auto">
         <div className="mx-auto max-w-[840px]">
@@ -72,9 +81,9 @@ export function CaseView({ file, role, next, initialTab, thread, events, stalled
             {data.business ? <Meta icon={Building2} label="Business">{data.business}</Meta> : null}
             <Meta icon={Mail} label="Broker">{data.broker.firm}</Meta>
           </ul>
-          <Progress file={file} />
-          {working || status === "failed" ? <Working id={file.id} events={events} failed={status === "failed"} stalled={stalled} /> : (
-            <Tabs value={tab} onValueChange={(next) => changeTab(next as Tab)} className="gap-0">
+          <Progress file={playing ? { ...file, status: status === "failed" ? "failed" : "working" } : file} />
+          {watching ? <Working id={file.id} events={events.slice(before.steps)} attachments={before.read ? [] : thread.find((m) => m.attachments.length)?.attachments ?? []} done={!working && status !== "failed"} failed={status === "failed"} stalled={stalled} onPlayed={() => { setPlaying(false); window.scrollTo({ top: 0 }); }} /> : (
+            <Tabs value={tab} onValueChange={(next) => changeTab(next as Tab)} className="rise gap-0">
               <TabsList variant="line" className="h-10! w-full justify-start gap-5 border-b p-0">
                 {TABS.map((t) => (
                   <TabsTrigger key={t.id} value={t.id} className="h-10 flex-none rounded-none px-0 font-normal after:bottom-[-1px]! after:h-0.5! after:bg-brand! data-active:font-medium">
@@ -84,14 +93,14 @@ export function CaseView({ file, role, next, initialTab, thread, events, stalled
                 ))}
               </TabsList>
               <TabsContent value="brief" className="pt-8 text-base"><Brief file={file} role={role} next={next} selected={source} onSource={show} onEmails={() => changeTab("emails")} brokerLink={thread.findLast((m) => m.link)?.link ?? null} /></TabsContent>
-              <TabsContent value="entry" className="pt-8 text-base"><Entry file={file} selected={source} onSource={show} /></TabsContent>
-              <TabsContent value="emails" className="pt-8 text-base"><Emails file={file} role={role} thread={thread} /></TabsContent>
-              <TabsContent value="record" className="pt-8 text-base"><Record id={file.id} events={events} /></TabsContent>
+              <TabsContent value="entry" className="rise pt-8 text-base"><Entry file={file} selected={source} onSource={show} /></TabsContent>
+              <TabsContent value="emails" className="rise pt-8 text-base"><Emails file={file} role={role} thread={thread} /></TabsContent>
+              <TabsContent value="record" className="rise pt-8 text-base"><Record id={file.id} events={events} /></TabsContent>
             </Tabs>
           )}
         </div>
       </div>
-      {read ? <SourcePanel caseId={file.id} documents={data.documents} source={source} onSelect={setPicked} open={sheetOpen} onClose={() => setSheetOpen(false)} /> : null}
+      {beside ? <SourcePanel caseId={file.id} documents={data.documents} source={source} onSelect={setPicked} open={sheetOpen} onClose={() => setSheetOpen(false)} /> : null}
     </div>
   );
 }

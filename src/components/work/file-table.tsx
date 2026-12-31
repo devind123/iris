@@ -23,7 +23,7 @@ export function FileTable({ files, role, mine = false }: { files: Case[]; role: 
       <div className={cn("hidden h-11 items-center gap-x-4 border-b bg-paper px-4 text-[13px] text-soft xl:grid", COLUMNS)} aria-hidden="true">
         <span>Submission</span><span>Value</span><span>Cover starts</span><span>Iris Recommendation</span><span title="Monday to Friday, 9 to 5 Eastern">Working hours</span><span>{mine ? "" : "Who has it"}</span>
       </div>
-      <ul>{files.map((file) => <Row key={file.id} file={file} role={role} mine={mine} />)}</ul>
+      <ul className="stagger">{files.map((file) => <Row key={file.id} file={file} role={role} mine={mine} />)}</ul>
     </div>
   );
 }

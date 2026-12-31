@@ -10,13 +10,13 @@ import type { CaseFile, ThreadItem } from "./case-view";
 
 export function Emails({ file, role, thread }: { file: CaseFile; role: Role; thread: ThreadItem[] }) {
   return (
-    <div className="space-y-5 pb-16">
+    <div className="stagger space-y-5 pb-16">
       {thread.map((m) => (
         <article key={m.id} className="rounded-xl border bg-white p-5">
           <header className="flex flex-wrap justify-between gap-x-4 text-sm text-soft"><span>{m.sender} to {m.recipient}</span><span className="figure">{m.at}</span></header>
           <h2 className="mt-1">{m.subject}</h2>
           <p className="mt-3 leading-relaxed whitespace-pre-line">{m.body}</p>
-          {m.link ? <p className="mt-4 border-t pt-4 text-sm text-soft">The email includes a private link to a short form. <a href={m.link} target="_blank" className="text-brand underline underline-offset-4">Open it as the broker</a></p> : null}
+          {m.link ? <p className="mt-4 border-t pt-4 text-sm text-soft"> <a href={m.link} target="_blank" className="text-brand underline underline-offset-4">Open it as the broker</a></p> : null}
           {m.attachments.length ? <p className="mt-3 text-sm text-soft">Attached: {m.attachments.join(", ")}</p> : null}
         </article>
       ))}
@@ -47,9 +47,9 @@ function DraftCard({ id, draft, blocking, to, role }: { id: string; draft: Draft
       {error ? <p role="alert" className="mt-2 text-sm text-destructive">{error}</p> : null}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {mine ? (
-          <><Button type="submit" size="lg" className="px-4" disabled={pending}>{pending ? "Sending" : "Approve and send"}</Button><span className="text-sm text-soft">Goes to the stand-in outbox. No real email is sent.</span></>
+          <><Button type="submit" size="lg" className="px-4" disabled={pending}>{pending ? "Sending" : "Approve and send"}</Button><span className="text-sm text-soft">No real email is sent.</span></>
         ) : (
-          <><Button type="button" variant="outline" size="lg" disabled={pending} onClick={() => start(() => switchRole("assistant"))}>View as {PEOPLE.assistant.name}</Button><span className="text-sm text-soft">An underwriting assistant approves this.</span></>
+          <><Button type="button" variant="outline" size="lg" disabled={pending} onClick={() => start(() => switchRole("assistant"))}>View as {PEOPLE.assistant.name}</Button><span className="text-sm text-soft">An assistant approves this.</span></>
         )}
       </div>
     </form>

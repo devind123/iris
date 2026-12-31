@@ -49,7 +49,7 @@ export function DecisionPanel({ file, role, next: nextFile }: { file: CaseFile; 
     <section className="rounded-xl bg-white p-5 shadow-lift">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4">
         <h2 className="text-[17px] font-semibold tracking-[-0.015em]">{decided ? "Decision" : mine ? "Your decision" : `${PEOPLE[file.route].name}'s decision`}</h2>
-        <p className="text-sm text-soft">{decided ? `${decided.by}, ${PEOPLE[decided.role].title.toLowerCase()}` : mine ? "Choose one, then say why" : PEOPLE[file.route].title}</p>
+        <p className="text-sm text-soft">{decided ? `${decided.by}, ${PEOPLE[decided.role].title.toLowerCase()}` : mine ? "Choose one" : PEOPLE[file.route].title}</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-3" role="group" aria-label="Decision">
         {options.map(({ action, icon: Icon, hint }) => {
@@ -65,18 +65,18 @@ export function DecisionPanel({ file, role, next: nextFile }: { file: CaseFile; 
               <span className="flex w-full items-center gap-2 text-[16px] leading-6 font-medium tracking-[-0.01em]">
                 <Tile icon={Icon} hue={OUTCOME_TILE[action].hue} className="mr-1 size-9" />
                 <span className="min-w-0"><span className="block">{ACTION_LABEL[action]}</span><span className="block text-sm font-normal tracking-normal text-soft">{hint}</span></span>
-                {mine || on ? <span className={cn("absolute top-3 right-3 grid size-[18px] place-items-center rounded-full transition-colors", on ? "bg-brand text-white" : "shadow-[inset_0_0_0_1.5px_var(--input)] group-hover:shadow-[inset_0_0_0_1.5px_var(--ink)]")} aria-hidden="true">{on ? <Check className="size-3" strokeWidth={3} /> : null}</span> : null}
+                {mine || on ? <span className={cn("absolute top-3 right-3 grid size-[18px] place-items-center rounded-full transition-colors", on ? "bg-brand text-white" : "shadow-[inset_0_0_0_1.5px_var(--input)] group-hover:shadow-[inset_0_0_0_1.5px_var(--ink)]")} aria-hidden="true">{on ? <Check className="pop size-3" strokeWidth={3} /> : null}</span> : null}
               </span>
             </button>
           );
         })}
       </div>
 
-      {decided ? <p className="mt-4 border-t pt-4"><span className="text-soft">Reason: </span>{decided.reason}</p> : null}
+      {decided ? <p className="rise mt-4 border-t pt-4"><span className="text-soft">Reason: </span>{decided.reason}</p> : null}
 
       {mine && picked ? (
-        <form className="mt-5" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-          <label htmlFor={field} className="text-sm">Why? <span className="text-soft">This goes in the case record.</span></label>
+        <form className="rise mt-5" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+          <label htmlFor={field} className="text-sm">Why? <span className="text-soft">Goes in the record.</span></label>
           <Textarea id={field} value={reason} onChange={(e) => { setReason(e.target.value); setError(null); }} maxLength={2000} rows={2} autoFocus className="mt-1.5 bg-white text-base" aria-invalid={error ? true : undefined} aria-describedby={error ? `${field}-error` : undefined} />
           {error ? <p id={`${field}-error`} role="alert" className="mt-2 text-sm text-destructive">{error}</p> : null}
           <div className="mt-3 flex gap-2">
@@ -100,8 +100,7 @@ export function DecisionPanel({ file, role, next: nextFile }: { file: CaseFile; 
       ) : null}
 
       {!mine && !decided ? (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm">
-          <p className="text-soft">This decision belongs to {PEOPLE[file.route].name}, {PEOPLE[file.route].title.toLowerCase()}.</p>
+        <div className="mt-4">
           <Button variant="outline" disabled={pending} onClick={() => start(() => switchRole(file.route))}>View as {PEOPLE[file.route].name}</Button>
         </div>
       ) : null}

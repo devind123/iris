@@ -34,7 +34,7 @@ export default async function WorkPage() {
         <Link href="/inbox/new" className={cn(buttonVariants({ variant: "outline" }), "h-9 px-3.5 md:hidden")}>Send a submission</Link>
       </header>
 
-      <div className="mt-7 space-y-10">
+      <div className="stagger mt-7 space-y-10">
         {mine.length ? <FileTable files={mine} role={role} mine /> : <p className="max-w-[56ch] text-soft">{EMPTY[role]}</p>}
         {others.length ? <section><h2 className="mb-3 text-[17px] font-semibold tracking-[-0.015em]">Everything else</h2><FileTable files={others} role={role} /></section> : null}
       </div>

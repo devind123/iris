@@ -17,7 +17,7 @@ export type Figure = { icon: LucideIcon; hue: Hue; name: string; value: string; 
 /** The headline numbers, four across. */
 export function Figures({ items }: { items: Figure[] }) {
   return (
-    <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <dl className="stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {items.map(({ icon, hue, name, value, note, about }) => (
         <div key={name} className="flex min-w-0 flex-col rounded-xl bg-white p-5 shadow-lift">
           <dt className="flex items-center gap-2.5 text-sm text-soft"><Tile icon={icon} hue={hue} className="size-7 rounded-md [&>svg]:size-[15px]" />{name}{about ? <About about={name.toLowerCase()}>{about}</About> : null}</dt>
@@ -40,7 +40,7 @@ export function Bars({ rows, unit }: { rows: { name: string; count: number; colo
         <li key={name} className="grid grid-cols-[148px_minmax(0,1fr)] items-center gap-3 text-sm">
           <span className="flex min-w-0 items-center gap-2">{Icon ? <Icon className="size-4 shrink-0" style={{ color }} strokeWidth={2.25} aria-hidden="true" /> : null}<span className="truncate">{name}</span></span>
           <span className="flex items-center gap-2.5">
-            <Mark says={`${name}: ${count} ${count === 1 ? unit : `${unit}s`}`} className="h-5 rounded-r-[4px] outline-offset-2 focus-visible:outline-2 focus-visible:outline-brand" style={{ width: `${(count / most) * 88}%`, background: color }} />
+            <Mark says={`${name}: ${count} ${count === 1 ? unit : `${unit}s`}`} className="grow-x h-5 rounded-r-[4px] outline-offset-2 focus-visible:outline-2 focus-visible:outline-brand" style={{ width: `${(count / most) * 88}%`, background: color }} />
             <span className="font-medium tabular-nums">{count}</span>
           </span>
         </li>
@@ -61,7 +61,7 @@ export function Split({ groups, parts, say }: { groups: string[]; parts: { name:
         {groups.map((group, g) => (
           <div key={group}>
             <p className="mb-1.5 flex justify-between gap-3 text-sm"><span>{group}</span><span className="font-medium tabular-nums">{say(totals[g])}</span></p>
-            <div className="flex h-5 gap-0.5" style={{ width: `${(totals[g] / most) * 100}%` }}>
+            <div className="grow-x flex h-5 gap-0.5" style={{ width: `${(totals[g] / most) * 100}%` }}>
               {parts.map((p) => (p.values[g] ? <Mark key={p.name} says={`${p.name}: ${say(p.values[g])}`} className="h-full min-w-[3px] rounded-[3px] outline-offset-2 focus-visible:outline-2 focus-visible:outline-brand" style={{ flex: `${p.values[g]} 1 0`, background: p.color }} /> : null))}
             </div>
           </div>
@@ -90,7 +90,7 @@ export function Columns({ columns, series }: { columns: { name: string; counts: 
         {columns.map((c) => (
           <div key={c.name} className="flex flex-col items-center justify-end">
             <span className="mb-1.5 text-sm font-medium tabular-nums">{total(c.counts)}</span>
-            <div className="flex w-10 max-w-[70%] flex-col-reverse gap-0.5" style={{ height: `${(total(c.counts) / most) * 86}%` }}>
+            <div className="grow-y flex w-10 max-w-[70%] flex-col-reverse gap-0.5" style={{ height: `${(total(c.counts) / most) * 86}%` }}>
               {c.counts.map((n, i) => (n ? <Mark key={series[i].name} says={`${c.name}: ${n} ${series[i].name.toLowerCase()}`} className="min-h-[3px] w-full outline-offset-2 last:rounded-t-[4px] focus-visible:outline-2 focus-visible:outline-brand" style={{ flex: `${n} 1 0`, background: series[i].color }} /> : null))}
             </div>
           </div>
