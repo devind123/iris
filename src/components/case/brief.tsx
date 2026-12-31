@@ -29,23 +29,27 @@ export function Brief({ file, role, next, selected, onSource, onEmails, brokerLi
   return (
     <div className="space-y-12 pb-16">
       <section>
-        <div className="flex items-center gap-3">
-          {verdict ? <Tile {...OUTCOME_TILE[verdict]} /> : <Tile icon={HOLD_ICON} hue="yellow" />}
-          <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.02em]">
-          {status === "decided" && file.decision ? `Decided: ${ACTION_LABEL[file.decision.action].toLowerCase()}`
-            : recommendation ? `Recommended: ${ACTION_LABEL[recommendation.action].toLowerCase()}`
-            : "No recommendation yet"}
-        </h2>
+        <div className="overflow-hidden rounded-xl bg-white shadow-lift">
+          <div className="flex gap-4 p-5">
+            {verdict ? <Tile {...OUTCOME_TILE[verdict]} /> : <Tile icon={HOLD_ICON} hue="yellow" />}
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[22px] leading-10 font-semibold tracking-[-0.02em]">
+                {status === "decided" && file.decision ? `Decided: ${ACTION_LABEL[file.decision.action].toLowerCase()}`
+                  : recommendation ? `Recommended: ${ACTION_LABEL[recommendation.action].toLowerCase()}`
+                  : "No recommendation yet"}
+              </h2>
+              <p>
+                {status === "decided" && recommendation ? `Iris recommended ${ACTION_LABEL[recommendation.action].toLowerCase()}. ` : ""}
+                {recommendation?.reason ?? `${holding === 1 ? "One missing detail decides" : `${holding} missing details decide`} the outcome, so Iris is not guessing.`}
+                {unverified && status === "ready" ? ` ${unverified === 1 ? "One value is" : `${unverified} values are`} unverified.` : ""}
+              </p>
+              {data.summary ? <p className="mt-2 max-w-[68ch] text-[15px] leading-relaxed text-soft">{data.summary}</p> : null}
+            </div>
+          </div>
+          {status === "ready" || status === "decided" ? <DecisionPanel file={file} role={role} next={next} />
+            : data.tasks.length ? null : <Blocked file={file} role={role} onEmails={onEmails} brokerLink={brokerLink} />}
         </div>
-        <p className="mt-1.5 text-soft">
-          {status === "decided" && recommendation ? `Iris recommended ${ACTION_LABEL[recommendation.action].toLowerCase()}. ` : ""}
-          {recommendation?.reason ?? `${holding === 1 ? "One missing detail decides" : `${holding} missing details decide`} the outcome, so Iris is not guessing.`}
-          {unverified && status === "ready" ? ` ${unverified === 1 ? "One value is" : `${unverified} values are`} unverified.` : ""}
-        </p>
-        {data.summary ? <p className="mt-4 max-w-[64ch]">{data.summary}</p> : null}
-        {status === "ready" || status === "decided" ? <DecisionPanel file={file} role={role} next={next} />
-          : data.tasks.length ? data.tasks.map((t) => <TaskCard key={t.gap} id={file.id} task={t} role={role} onSource={onSource} />)
-          : <Blocked file={file} role={role} onEmails={onEmails} brokerLink={brokerLink} />}
+        {status === "ready" || status === "decided" ? null : data.tasks.map((t) => <TaskCard key={t.gap} id={file.id} task={t} role={role} onSource={onSource} />)}
       </section>
 
       {data.notices.length ? (
@@ -95,7 +99,7 @@ function Blocked({ file, role, onEmails, brokerLink }: { file: CaseFile; role: R
   const [pending, start] = useTransition();
   const waiting = file.status === "waiting_broker";
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white p-5 shadow-lift">
+    <div className="flex flex-wrap items-center justify-between gap-4 border-t bg-paper p-5">
       <p className="max-w-[62ch]">
         {waiting ? `The request is with ${file.data.broker.firm}. The file moves on when they reply.`
           : role === "assistant" ? "A request to the broker is drafted and ready for you to approve."
