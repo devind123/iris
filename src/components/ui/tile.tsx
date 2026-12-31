@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 /* Colour lives in small tiles on a neutral page. Each has a pale fill and a deep
    icon of the same hue. */
 export const HUES = {
+  neutral: "bg-[#eceae6] text-[#5c5852]",
   indigo: "bg-[#e4e7fd] text-[#4338ca]",
   violet: "bg-[#ebe4ff] text-[#6d28d9]",
   cyan: "bg-[#cefbfe] text-[#0e7490]",

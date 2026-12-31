@@ -1,4 +1,4 @@
-import { CircleCheck, ClipboardList, Scale, Send, type LucideIcon } from "lucide-react";
+import { Hourglass, MailCheck, Timer, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Follow } from "@/components/shell/follow";
@@ -7,17 +7,11 @@ import { Tile, type Hue } from "@/components/ui/tile";
 import { FileTable } from "@/components/work/file-table";
 import type { Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { needsRole, STAGES, stageOf, type Stage } from "@/lib/work";
+import { needsRole, summarise } from "@/lib/work";
+import { workingTime } from "@/lib/working-time";
 import { session } from "@/server/session";
 
 export const metadata: Metadata = { title: "My work" };
-
-const STAGE_LOOK: Record<Stage, { icon: LucideIcon; hue: Hue }> = {
-  assistant: { icon: ClipboardList, hue: "orange" },
-  broker: { icon: Send, hue: "cyan" },
-  underwriter: { icon: Scale, hue: "violet" },
-  decided: { icon: CircleCheck, hue: "lime" },
-};
 
 const EMPTY: Record<Role, string> = {
   assistant: "No requests or checks are waiting. New ones appear here as submissions arrive.",
@@ -27,13 +21,12 @@ const EMPTY: Record<Role, string> = {
   compliance: "You have nothing to act on. Open any file below to read its full record.",
 };
 
-export default async function WorkPage({ searchParams }: { searchParams: Promise<{ stage?: string }> }) {
-  const [{ store, workspace, role }, query] = await Promise.all([session(), searchParams]);
+export default async function WorkPage() {
+  const { store, workspace, role } = await session();
   const cases = await store.listCases(workspace);
-  const stage = STAGES.find((s) => s.id === query.stage);
   const mine = cases.filter((c) => needsRole(c, role));
   const others = cases.filter((c) => !needsRole(c, role));
-  const shown = stage ? cases.filter((c) => stageOf(c) === stage.id) : [];
+  const sum = summarise(cases);
 
   return (
     <div className="relative isolate">
@@ -45,31 +38,32 @@ export default async function WorkPage({ searchParams }: { searchParams: Promise
         <Link href="/inbox/new" className={cn(buttonVariants({ variant: "outline" }), "h-9 px-3.5 md:hidden")}>Send a submission</Link>
       </header>
 
-      <nav className="mt-7 mb-8 grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Filter by who has the file">
-        {STAGES.map((s) => {
-          const on = stage?.id === s.id;
-          return (
-            <Link key={s.id} href={on ? "/work" : `/work?stage=${s.id}`} scroll={false} aria-current={on ? "true" : undefined}
-              className={cn("flex items-center gap-3 rounded-xl bg-white p-3.5 shadow-lift transition-shadow hover:shadow-[0_0_0_1px_#d6d3cc,0_4px_14px_#22211f12] focus-visible:outline-2 focus-visible:outline-brand", on && "shadow-[0_0_0_1.5px_var(--brand)] hover:shadow-[0_0_0_1.5px_var(--brand)]")}>
-              <Tile icon={STAGE_LOOK[s.id].icon} hue={STAGE_LOOK[s.id].hue} />
-              <span className="min-w-0"><span className="block text-[20px] leading-6 font-semibold tracking-[-0.02em] tabular-nums">{cases.filter((c) => stageOf(c) === s.id).length}</span><span className="block text-[13px] leading-5 text-soft">{s.name}</span></span>
-            </Link>
-          );
-        })}
-      </nav>
+      <dl className="mt-7 mb-8 grid gap-3 md:grid-cols-3">
+        <Stat icon={Timer} hue="cyan" name="Median time to decision" value={sum.medianDecision === null ? "None yet" : workingTime(sum.medianDecision)}
+          note={sum.decided ? `${sum.decided} decided, in working hours` : "Starts with your first decision"} />
+        <Stat icon={Hourglass} hue="violet" name="Oldest waiting file" value={sum.oldest ? workingTime(sum.oldestHours) : "None"} note={sum.oldest ? sum.oldest.data.insured : "Nothing is waiting"} />
+        <Stat icon={MailCheck} hue="lime" name="Broker waits avoided" value={String(sum.avoided.length)}
+          note={sum.avoided.length === 1 ? sum.avoided[0].data.insured : sum.avoided.length ? "Their gaps can't change the outcome" : "No harmless gaps right now"} />
+      </dl>
 
-      {stage ? (
-        <section>
-          <div className="mb-3 flex items-baseline justify-between"><h2 className="text-[17px] font-semibold tracking-[-0.015em]">{stage.name}</h2><Link href="/work" scroll={false} className="text-sm text-brand hover:underline">Show all files</Link></div>
-          {shown.length ? <FileTable files={shown} role={role} /> : <p className="text-soft">No files are here right now.</p>}
-        </section>
-      ) : (
-        <div className="space-y-10">
-          {mine.length ? <FileTable files={mine} role={role} mine /> : <p className="max-w-[56ch] text-soft">{EMPTY[role]}</p>}
-          {others.length ? <section><h2 className="mb-3 text-[17px] font-semibold tracking-[-0.015em]">Everything else</h2><FileTable files={others} role={role} /></section> : null}
-        </div>
-      )}
+      <div className="space-y-10">
+        {mine.length ? <FileTable files={mine} role={role} mine /> : <p className="max-w-[56ch] text-soft">{EMPTY[role]}</p>}
+        {others.length ? <section><h2 className="mb-3 text-[17px] font-semibold tracking-[-0.015em]">Everything else</h2><FileTable files={others} role={role} /></section> : null}
+      </div>
     </div>
+    </div>
+  );
+}
+
+function Stat({ icon, hue, name, value, note }: { icon: LucideIcon; hue: Hue; name: string; value: string; note: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3.5 rounded-xl bg-white p-4 shadow-lift">
+      <Tile icon={icon} hue={hue} />
+      <div className="flex min-w-0 flex-col">
+        <dt className="text-[13px] leading-5 text-soft">{name}</dt>
+        <dd className="text-[20px] leading-7 font-semibold tracking-[-0.02em] tabular-nums">{value}</dd>
+        <dd className="truncate text-[13px] leading-5 text-soft">{note}</dd>
+      </div>
     </div>
   );
 }

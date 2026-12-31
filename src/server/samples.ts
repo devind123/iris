@@ -33,7 +33,7 @@ export function recordedRuns(): Recorded[] {
   return recorded;
 }
 
-/** How long before "now" each sample arrives in a new visitor's inbox, in minutes. */
+/** How long before "now" each sample arrives in a new visitor's inbox, in working minutes. */
 export const ARRIVED: Record<string, number> = {
   "harrow-coffee-houses": 171, "orrin-cold-storage": 128, "lakefront-self-storage": 96, "kessler-machine-shop": 71, "ridgeway-foods": 58,
   "delmar-print-works": 34, "benning-hotels": 27, "marlow-textiles": 19, "tolland-furniture": 12,

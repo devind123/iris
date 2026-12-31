@@ -27,6 +27,21 @@ export function workingHours(from: Date, to: Date): number {
   return total / HOUR;
 }
 
+/** The moment that was this many working hours before another one. */
+export function workingHoursBefore(to: Date, hours: number): Date {
+  const MINUTE = 60_000;
+  let at = to.getTime();
+  // Big steps first, always stopping just short, then one last minute.
+  for (let step = 64 * 60 * MINUTE; step >= MINUTE; step /= 2) while (workingHours(new Date(at - step), to) < hours) at -= step;
+  return new Date(hours > 0 ? at - MINUTE : at);
+}
+
+/** Working time in words, such as "2 h 51 min". */
+export function workingTime(hours: number): string {
+  const minutes = Math.round(hours * 60);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
+}
+
 /** The value a share of the list stays at or under. 0.5 is the median. */
 export function percentile(values: number[], share: number): number | null {
   if (!values.length) return null;

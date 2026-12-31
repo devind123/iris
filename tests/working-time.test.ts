@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { simulatedMonth, SIMULATED } from "@/lib/simulated-month";
-import { percentile, workingHours } from "@/lib/working-time";
+import { percentile, workingHours, workingHoursBefore, workingTime } from "@/lib/working-time";
 
 const et = (s: string) => new Date(`${s}-05:00`); // winter time in New York
 it.each([
@@ -25,3 +25,11 @@ it("simulates the same sensible month every time", () => {
     expect(steps).toEqual(steps.toSorted((a, b) => a - b));
   }
 });
+it.each(["2026-12-29T14:00", "2026-12-30T09:05", "2026-12-30T23:00", "2027-01-10T12:00"])("steps back by working hours from %s", (to) => {
+  for (const hours of [0.2, 2.85, 9]) {
+    const from = workingHoursBefore(et(to), hours);
+    expect(from < et(to)).toBe(true);
+    expect(Math.abs(workingHours(from, et(to)) - hours)).toBeLessThan(0.02);
+  }
+});
+it("says working time in words", () => expect([0.5, 1, 2.85].map(workingTime)).toEqual(["30 min", "1 h", "2 h 51 min"]));

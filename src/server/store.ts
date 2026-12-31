@@ -3,6 +3,7 @@ import { settleFact } from "@/agents/settle";
 import { isDecider, referTo, routeFor } from "@/lib/authority";
 import { ACTION_LABEL } from "@/lib/format";
 import { PEOPLE } from "@/lib/people";
+import { workingHoursBefore } from "@/lib/working-time";
 import type { Action, Case, CaseData, CaseEvent, CaseStatus, Decider, Decision, Message, Question, Role } from "@/lib/types";
 import type { Db, Sql } from "./db";
 import { ARRIVED, emptyCase, recordedRuns, sampleFile, sampleMail, type Mail } from "./samples";
@@ -49,7 +50,7 @@ export function createStore(db: Db) {
         const made = await sql.query(`insert into workspaces (id) values ($1) on conflict do nothing returning id`, [workspace]);
         if (!made.rows.length) return;
         for (const r of recordedRuns()) {
-          const received = new Date(Date.now() - (ARRIVED[r.id] ?? 60) * 60_000);
+          const received = workingHoursBefore(new Date(), (ARRIVED[r.id] ?? 60) / 60);
           await addCase(sql, workspace, { ...r, mail: sampleMail(r.id), received });
           for (const e of r.events) await record(sql, workspace, r.id, e.actor, e.title, e.detail, new Date(received.getTime() + e.afterMs), e.data);
         }
@@ -62,8 +63,8 @@ export function createStore(db: Db) {
         // One at a time, so two requests can't both take the last place.
         await sql.query(`select pg_advisory_xact_lock(4748)`);
         const used = await liveRunsUsed(sql, ws);
-        if (used.mine >= LIVE_LIMITS.perVisitor) throw new UserError(`You have used today's ${LIVE_LIMITS.perVisitor} live runs. The recorded cases still work.`);
-        if (used.all >= LIVE_LIMITS.perDay) throw new UserError("Today's free AI allowance is used up. The recorded cases still work, and live runs return tomorrow.");
+        if (used.mine >= LIVE_LIMITS.perVisitor) throw new UserError(`You have used today's ${LIVE_LIMITS.perVisitor} demo runs. The recorded cases still work.`);
+        if (used.all >= LIVE_LIMITS.perDay) throw new UserError("Today's free AI allowance is used up. The recorded cases still work, and demo runs return tomorrow.");
         const sampleId = "sampleId" in input ? input.sampleId : null;
         if (sampleId && !recordedRuns().some((r) => r.id === sampleId)) throw new UserError("That sample doesn't exist.");
         const mail = "mail" in input ? input.mail : sampleMail(sampleId!);

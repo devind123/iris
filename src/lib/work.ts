@@ -1,7 +1,9 @@
 import type { Tone } from "@/components/ui/tag";
 import { ACTION_LABEL } from "./format";
 import { PEOPLE } from "./people";
+import { reasonFor } from "./reasons";
 import type { Action, Case, Role } from "./types";
+import { percentile, workingHours } from "./working-time";
 
 /** Whether this file has something for this role to do right now. */
 export function needsRole(file: Case, role: Role) {
@@ -9,24 +11,13 @@ export function needsRole(file: Case, role: Role) {
   return file.status === "ready" && file.route === role;
 }
 
-export const STAGES = [
-  { id: "assistant", name: "With assistants" },
-  { id: "broker", name: "With brokers" },
-  { id: "underwriter", name: "With underwriters" },
-  { id: "decided", name: "Decided" },
-] as const;
-export type Stage = (typeof STAGES)[number]["id"];
-export const stageOf = (file: Case): Stage =>
-  file.status === "decided" ? "decided" : file.status === "ready" ? "underwriter" : file.status === "waiting_broker" ? "broker" : "assistant";
-
 export type Row = {
-  /** What Iris recommends, or that the file is on hold. */
+  /** What Iris recommends, what was decided, or that the file is on hold. */
   outcome: Action | "hold" | "reading";
   label: string;
   tone: Tone;
-  /** The state of anything missing, in a few words. */
-  note: string;
-  settled: boolean;
+  /** The rule or fact behind it. */
+  reason: string;
   /** What happens next, as a button for the person who has it. */
   action: string;
   /** Who has the file, and what they are. */
@@ -39,25 +30,41 @@ export function rowFor(file: Case, role: Role): Row {
   const { data, status, decision } = file;
   const gaps = data.assessment?.gaps ?? [];
   const holds = gaps.filter((g) => g.result === "blocking");
-  const later = gaps.filter((g) => g.result === "non_blocking");
   const rec = data.assessment?.recommendation?.action;
   const task = data.tasks[0];
-  const field = (id: string) => (gaps.find((g) => g.id === id)?.field ?? "value").toLowerCase();
 
-  if (status === "working") return { outcome: "reading", label: "Reading", tone: "plain", note: "Iris is on it", settled: true, action: "Watch", holder: "Iris", title: "Reading" };
-  if (status === "failed") return { outcome: "hold", label: "Not read yet", tone: "person", note: "The AI was busy", settled: false, action: "Try again", holder: PEOPLE.assistant.name, title: "Assistant" };
-  if (status === "decided" && decision) return { outcome: decision.action, label: ACTION_LABEL[decision.action], tone: decision.action, note: "Decided", settled: true, action: "View", holder: decision.by, title: PEOPLE[decision.role].title };
+  if (status === "working") return { outcome: "reading", label: "Reading", tone: "plain", reason: "Iris is reading the documents.", action: "Watch", holder: "Iris", title: "Reading" };
+  if (status === "failed") return { outcome: "hold", label: "Not read yet", tone: "person", reason: "The AI was busy, so the documents still need reading.", action: "Try again", holder: PEOPLE.assistant.name, title: "Assistant" };
+  if (status === "decided" && decision) return { outcome: decision.action, label: ACTION_LABEL[decision.action], tone: decision.action, reason: reasonFor(file), action: "View", holder: decision.by, title: PEOPLE[decision.role].title };
 
   const asAssistant = role === "assistant" && needsRole(file, role);
-  const action = asAssistant ? (task ? (task.kind === "confirm" ? "Confirm" : "Check") : "Approve") : needsRole(file, role) ? "Decide" : "View";
+  const action = asAssistant ? (task ? (task.kind === "confirm" ? "Confirm" : "Check") : "Approve") : needsRole(file, role) ? "Review" : "View";
   if (rec && !holds.length) {
-    return { outcome: rec, label: ACTION_LABEL[rec], tone: rec, settled: !later.length, action, holder: PEOPLE[asAssistant ? "assistant" : file.route].name, title: asAssistant ? "Assistant" : PEOPLE[file.route].title,
-      note: later.length ? `${later[0].field} missing, harmless` : "Nothing missing" };
+    return { outcome: rec, label: ACTION_LABEL[rec], tone: rec, reason: reasonFor(file), action, holder: PEOPLE[asAssistant ? "assistant" : file.route].name, title: asAssistant ? "Assistant" : PEOPLE[file.route].title };
   }
-  const more = holds.length > 1 ? ` and ${holds.length - 1} more` : "";
+  const withBroker = status === "waiting_broker";
   return {
-    outcome: "hold", label: status === "waiting_broker" ? "Waiting" : "On hold", tone: status === "waiting_broker" ? "plain" : "person", settled: false, action,
-    holder: status === "waiting_broker" ? data.broker.firm : PEOPLE.assistant.name, title: status === "waiting_broker" ? "Broker" : "Assistant",
-    note: task ? (task.kind === "confirm" ? `Confirm ${field(task.gap)}` : `Check ${field(task.gap)}`) : `${holds[0]?.field ?? "A detail"}${more} needed`,
+    outcome: "hold", label: withBroker ? "Waiting for broker" : "On hold", tone: withBroker ? "plain" : "person", reason: reasonFor(file), action,
+    holder: withBroker ? data.broker.firm : PEOPLE.assistant.name, title: withBroker ? "Broker" : "Assistant",
+  };
+}
+
+/** Working hours from arrival to the decision, or to now while the file is open. */
+export const hoursOpen = (file: Case, now = new Date()) => workingHours(file.receivedAt, file.decision ? new Date(file.decision.at) : now);
+
+/** Files that reached a decision maker while a detail was still missing, because the gap test showed it can't matter. */
+export const waitAvoided = ({ status, data }: Case) =>
+  (status === "ready" || status === "decided") && !data.asked.some((id) => data.settled[id]) && (data.assessment?.gaps ?? []).some((g) => g.why === "missing" && g.result === "non_blocking");
+
+/** The three numbers at the top of My work. */
+export function summarise(cases: Case[], now = new Date()) {
+  const decided = cases.filter((c) => c.status === "decided" && c.decision);
+  const open = cases.filter((c) => c.status !== "decided");
+  return {
+    decided: decided.length,
+    medianDecision: percentile(decided.map((c) => hoursOpen(c)), 0.5),
+    oldest: open.length ? open.reduce((a, b) => (b.receivedAt < a.receivedAt ? b : a)) : null,
+    oldestHours: open.length ? Math.max(...open.map((c) => hoursOpen(c, now))) : 0,
+    avoided: cases.filter(waitAvoided),
   };
 }

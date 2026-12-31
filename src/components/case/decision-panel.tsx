@@ -90,7 +90,7 @@ export function DecisionPanel({ file, role, next: nextFile }: { file: CaseFile; 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
           {nextFile ? (
             <>
-              <span className="flex min-w-0 items-center gap-3"><Tile {...businessLook(nextFile.business)} className="size-9" /><span className="min-w-0"><span className="block text-[13px] leading-5 text-soft">Next for you</span><span className="block truncate leading-5 font-medium">{nextFile.insured}</span></span></span>
+              <span className="flex min-w-0 items-center gap-3"><Tile {...businessLook(nextFile.business)} className="size-9" /><span className="min-w-0"><span className="block text-[13px] leading-5 text-soft">Next file</span><span className="block truncate leading-5 font-medium">{nextFile.insured}</span></span></span>
               <Link href={`/cases/${nextFile.id}`} prefetch={false} className={buttonVariants({ size: "lg", className: "px-4" })}>Open next file</Link>
             </>
           ) : (

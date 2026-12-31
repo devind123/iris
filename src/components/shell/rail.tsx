@@ -8,8 +8,6 @@ import { switchRole } from "@/app/actions";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Tile } from "@/components/ui/tile";
-import { businessLook } from "@/lib/business-icon";
 import { PEOPLE, ROLES } from "@/lib/people";
 import type { Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -17,21 +15,16 @@ import { Logo } from "./logo";
 import { Search } from "./search";
 import type { FileLink, LiveRuns } from "./shell";
 
-/** How many waiting files to list before pointing to My work. */
-const SHOWN = 5;
-
 type Props = { role: Role; files: FileLink[]; liveRuns: LiveRuns; collapsed: boolean; onToggle: () => void };
 
 export function Rail({ role, files, liveRuns, collapsed, onToggle }: Props) {
   const path = usePathname();
   const [pending, start] = useTransition();
   const me = PEOPLE[role];
-  const mine = files.filter((f) => f.mine);
-  const listed = mine.slice(0, SHOWN);
   // Collapsing only applies to the side panel. On phones it is a top bar.
   const hide = collapsed && "md:hidden";
   const links = [
-    { href: "/work", name: "My work", icon: ListChecks, on: path.startsWith("/work") || (path.startsWith("/cases") && !listed.some((f) => path === `/cases/${f.id}`)), count: mine.length },
+    { href: "/work", name: "My work", icon: ListChecks, on: path.startsWith("/work") || path.startsWith("/cases"), count: files.filter((f) => f.mine).length },
     { href: "/inbox", name: "Inbox", icon: Inbox, on: path === "/inbox", count: 0 },
     { href: "/time", name: "Time", icon: Clock, on: path.startsWith("/time"), count: 0 },
   ];
@@ -77,33 +70,10 @@ export function Rail({ role, files, liveRuns, collapsed, onToggle }: Props) {
         ))}
       </nav>
 
-      {listed.length ? (
-        <nav className="hidden min-h-0 overflow-y-auto md:mt-5 md:block" aria-label="Next for you">
-          <p className={cn("mb-1.5 px-2.5 text-xs text-soft", hide)}>Next for you</p>
-          <ul className="space-y-0.5">
-            {/* No prefetch: loading other cases while an action refreshes this one can blank the page (Next 16.5.3). */}
-            {listed.map((f) => {
-              const on = path === `/cases/${f.id}`;
-              return (
-                <li key={f.id}>
-                  <Link href={`/cases/${f.id}`} prefetch={false} aria-current={on ? "page" : undefined} title={f.insured}
-                    className={cn("flex h-9 items-center gap-2.5 rounded-md px-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand", on ? "bg-[#e9e8e6] font-medium" : "text-soft hover:bg-[#f1f0ee] hover:text-ink", collapsed && "md:justify-center md:px-0")}>
-                    <Tile {...businessLook(f.business)} className="size-6 rounded-md [&>svg]:size-3.5" /><span className={cn("truncate", collapsed && "md:sr-only")}>{f.insured}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-          {mine.length > SHOWN ? <Link href="/work" className={cn("mt-1 block rounded-md px-2.5 py-1.5 text-[13px] text-soft hover:text-ink", hide)}>{mine.length - SHOWN} more in My work</Link> : null}
-        </nav>
-      ) : null}
-
       <div className="md:mt-auto md:pt-4">
-        <div className={cn("mb-2 hidden rounded-lg border bg-white px-3 py-2.5 md:block", hide)} title="Each live run has the real agents read a submission. The AI is free, so runs are limited.">
-          <p className="flex items-center gap-2 text-[13px]"><Zap className="size-3.5 text-[#6d28d9]" strokeWidth={2} aria-hidden="true" />Live runs<span className="ml-auto font-medium tabular-nums">{liveRuns.left} of {liveRuns.of}</span></p>
-          <span className="mt-2 block h-1 overflow-hidden rounded-full bg-[#e9e8e6]" aria-hidden="true"><span className="block h-full rounded-full bg-[#7c4fe0]" style={{ width: `${(liveRuns.left / liveRuns.of) * 100}%` }} /></span>
-          <p className="mt-1.5 text-xs text-soft">{liveRuns.left ? "left today" : "More tomorrow. Recorded cases still work."}</p>
-        </div>
+        <p className={cn("mb-2 hidden items-center gap-2 px-2.5 text-[13px] text-soft md:flex", hide)} title="A demo run has the real agents read a submission. The AI is free, so runs are limited.">
+          <Zap className="size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />{liveRuns.left || "No"} demo {liveRuns.left === 1 ? "run" : "runs"} left today
+        </p>
         <DropdownMenu>
           <DropdownMenuTrigger className={cn("flex w-full cursor-pointer items-center gap-2.5 rounded-md p-1.5 text-left transition-colors hover:bg-[#f1f0ee] focus-visible:outline-2 focus-visible:outline-brand", pending && "opacity-60", collapsed && "md:justify-center")}>
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#ebe4ff] text-xs font-medium text-[#6d28d9]">{me.initials}</span>
