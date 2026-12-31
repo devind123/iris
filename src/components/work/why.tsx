@@ -15,7 +15,7 @@ export function Why({ outcome, label, tone, short, reason, limits }: Props) {
   return (
     <Popover.Root>
       <Popover.Trigger openOnHover delay={120} closeDelay={80} aria-label={`${label}. ${reason}`}
-        className="group/why relative z-10 col-span-2 flex cursor-help text-left min-w-0 flex-col items-start justify-self-start rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand xl:col-span-1 xl:max-w-full">
+        className="group/why relative z-10 col-span-2 flex cursor-pointer text-left min-w-0 flex-col items-start justify-self-start rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand xl:col-span-1 xl:max-w-full">
         <span className="flex items-center gap-1.5">
           <Tag tone={tone} icon={outcome === "hold" ? HOLD_ICON : outcome === "reading" ? LoaderCircle : OUTCOME_ICON[outcome]}>{label}</Tag>
           <Info className="size-[15px] text-[#8a857d] transition-colors group-hover/why:text-ink group-data-popup-open/why:text-ink" strokeWidth={2} aria-hidden="true" />
