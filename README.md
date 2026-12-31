@@ -59,7 +59,7 @@ The gap test itself agrees with a separate brute-force version of the rules on 1
 - A value from the property records is used only after an assistant confirms it.
 - On a scan, the insured value is also tested with a hidden first digit.
 
-**Stand-ins:** the inbox, outbox, policy system and property records. No real email is sent. The time view's month is simulated and labelled.
+**Stand-ins:** the inbox, outbox, policy system and property records. No real email is sent. The dashboard measures the files in the workspace; the month under it is simulated and labelled.
 
 ## Known limits
 

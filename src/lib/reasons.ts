@@ -33,19 +33,36 @@ export function gapLine(gap: Gap): string {
 /** The first gap in full, and how many more there are. */
 const gapLines = (gaps: Gap[]) => (gaps.length ? `${gapLine(gaps[0])}${gaps.length > 1 ? ` ${gaps.length - 1} more ${gaps.length === 2 ? "detail" : "details"} open.` : ""}` : "");
 
+const more = (n: number) => (n > 1 ? `, +${n - 1} more` : "");
+const SHORT = { missing: (f: string) => `${f} missing`, uncertain: (f: string) => `${f} unclear`, conflict: (f: string) => `Documents disagree on ${f.toLowerCase()}` } as const;
+
+/** The same reason in a few words, for a table row. The full one is a hover away. */
+export function shortReason(data: CaseData): string {
+  const a = data.assessment;
+  if (!a) return "";
+  const holds = a.gaps.filter((g) => g.result === "blocking");
+  if (holds.length) return SHORT[holds[0].why](holds[0].field) + more(holds.length);
+  const { failed } = limitsBehind(a.checks);
+  if (failed.length) {
+    const [first] = failed;
+    const fact = first.says.replace(/ \([^)]*\)/g, "");
+    return `${fact.charAt(0).toUpperCase()}${fact.slice(1)}${first.limit === "none" ? "" : `, limit ${first.limit}`}${more(failed.length)}`;
+  }
+  const open = a.gaps.filter((g) => g.result === "non_blocking");
+  return open.length ? `${SHORT[open[0].why](open[0].field)}, no effect` : "Meets every rule";
+}
+
 /** The rule or fact behind a file's status. */
-export function reasonFor({ data, decision }: Pick<Case, "data" | "decision">): string {
+export function reasonFor({ data }: Pick<Case, "data">): string {
   const a = data.assessment;
   if (!a) return "";
   const blocking = a.gaps.filter((g) => g.result === "blocking");
   if (blocking.length || !a.recommendation) return gapLines(blocking);
-  const rec = a.recommendation.action;
   const { failed, passed } = limitsBehind(a.checks);
   const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   const rule = failed.length ? `${capital(sayLimits(failed))}.${passed.length ? ` Passed: ${sayLimits(passed)}.` : ""}` : "";
   const open = gapLines(a.gaps.filter((g) => g.result === "non_blocking"));
-  const why = [rule, open].filter(Boolean).join(" ") || `Meets all ${a.checks.filter((c) => c.status === "clear").length} rules that apply. Nothing missing.`;
-  return decision && decision.action !== rec ? `Iris recommended ${ACTION_LABEL[rec].toLowerCase()}. ${why}` : why;
+  return [rule, open].filter(Boolean).join(" ") || `Meets all ${a.checks.filter((c) => c.status === "clear").length} rules that apply. Nothing missing.`;
 }
 
 const candidates = <V,>(value: Maybe<V>): V[] | null => (!isUnknown(value) ? [value] : value.evidence && value.readings?.length ? value.readings : null);

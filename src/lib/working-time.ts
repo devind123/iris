@@ -39,6 +39,7 @@ export function workingHoursBefore(to: Date, hours: number): Date {
 /** Working time in words, such as "2 h 51 min". */
 export function workingTime(hours: number): string {
   const minutes = Math.round(hours * 60);
+  if (!minutes) return "Under 1 min";
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
 }
 

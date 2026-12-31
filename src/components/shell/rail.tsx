@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsUpDown, Clock, Inbox, ListChecks, PanelLeftClose, PanelLeftOpen, Plus, Zap } from "lucide-react";
+import { ChartColumn, ChevronsUpDown, Inbox, ListChecks, PanelLeftClose, PanelLeftOpen, Plus, Zap } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTransition } from "react";
@@ -26,7 +26,7 @@ export function Rail({ role, files, liveRuns, collapsed, onToggle }: Props) {
   const links = [
     { href: "/work", name: "My work", icon: ListChecks, on: path.startsWith("/work") || path.startsWith("/cases"), count: files.filter((f) => f.mine).length },
     { href: "/inbox", name: "Inbox", icon: Inbox, on: path === "/inbox", count: 0 },
-    { href: "/time", name: "Time", icon: Clock, on: path.startsWith("/time"), count: 0 },
+    { href: "/dashboard", name: "Dashboard", icon: ChartColumn, on: path.startsWith("/dashboard"), count: 0 },
   ];
   const Arrow = collapsed ? PanelLeftOpen : PanelLeftClose;
 

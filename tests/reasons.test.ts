@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { gapLine, reasonFor, valueLabel } from "@/lib/reasons";
+import { gapLine, reasonFor, shortReason, valueLabel } from "@/lib/reasons";
 import type { Case } from "@/lib/types";
-import { hoursOpen, summarise } from "@/lib/work";
+import { hoursOpen, rowFor, summarise } from "@/lib/work";
 import { recordedRuns } from "@/server/samples";
 
 const cases: Case[] = recordedRuns().map((r) => ({ id: r.id, status: r.status, route: r.route, data: structuredClone(r.data), decision: null, receivedAt: new Date("2026-12-29T15:00:00Z") }));
@@ -25,6 +25,23 @@ describe("the reason under each status", () => {
   it("says what each answer would mean when a gap holds the file", () => {
     expect(reasonFor(get("ridgeway-foods"))).toBe("Distribution warehouse sprinklers: documents disagree. No: refer. Yes: quote.");
     expect(reasonFor(get("marlow-textiles"))).toBe("Weaving mill insured value unclear. $9.6M: quote by the underwriter. $19.6M: quote by the senior underwriter.");
+  });
+});
+
+describe("the few words in a table row", () => {
+  it.each([
+    ["orrin-cold-storage", "5 claims in 5 years, limit 4"],
+    ["lakefront-self-storage", "2 of 2 locations in FL or LA"],
+    ["kessler-machine-shop", "Build year missing, no effect"],
+    ["delmar-print-works", "Meets every rule"],
+    ["ridgeway-foods", "Documents disagree on sprinklers"],
+    ["marlow-textiles", "Insured value unclear"],
+    ["benning-hotels", "Build year missing, +1 more"],
+  ])("%s: %s", (id, words) => expect(shortReason(get(id).data)).toBe(words));
+  it("stays short for every sample", () => { for (const c of cases) expect(shortReason(c.data).length).toBeLessThan(36); });
+  it("keeps Iris's recommendation apart from what the person decided", () => {
+    const over: Case = { ...get("orrin-cold-storage"), status: "decided", decision: { action: "quote", reason: "Fine", by: "Theo Marsh", role: "underwriter", at: "2026-12-29T16:30:00Z" } };
+    expect(rowFor(over, "underwriter")).toMatchObject({ label: "Decline", holder: "Theo Marsh", title: "Decided to quote" });
   });
 });
 

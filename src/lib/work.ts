@@ -1,7 +1,7 @@
 import type { Tone } from "@/components/ui/tag";
 import { ACTION_LABEL } from "./format";
 import { PEOPLE } from "./people";
-import { reasonFor } from "./reasons";
+import { reasonFor, shortReason } from "./reasons";
 import type { Action, Case, Role } from "./types";
 import { percentile, workingHours } from "./working-time";
 
@@ -12,11 +12,12 @@ export function needsRole(file: Case, role: Role) {
 }
 
 export type Row = {
-  /** What Iris recommends, what was decided, or that the file is on hold. */
+  /** What Iris recommends, or that it can't yet. A person's decision is shown beside their name. */
   outcome: Action | "hold" | "reading";
   label: string;
   tone: Tone;
-  /** The rule or fact behind it. */
+  /** The rule or fact behind it, in a few words and in full. */
+  short: string;
   reason: string;
   /** What happens next, as a button for the person who has it. */
   action: string;
@@ -33,18 +34,21 @@ export function rowFor(file: Case, role: Role): Row {
   const rec = data.assessment?.recommendation?.action;
   const task = data.tasks[0];
 
-  if (status === "working") return { outcome: "reading", label: "Reading", tone: "plain", reason: "Iris is reading the documents.", action: "Watch", holder: "Iris", title: "Reading" };
-  if (status === "failed") return { outcome: "hold", label: "Not read yet", tone: "person", reason: "The AI was busy, so the documents still need reading.", action: "Try again", holder: PEOPLE.assistant.name, title: "Assistant" };
-  if (status === "decided" && decision) return { outcome: decision.action, label: ACTION_LABEL[decision.action], tone: decision.action, reason: reasonFor(file), action: "View", holder: decision.by, title: PEOPLE[decision.role].title };
+  if (status === "working") return { outcome: "reading", label: "Reading", tone: "plain", short: "In progress", reason: "Iris is reading the documents.", action: "Watch", holder: "Iris", title: "Reading" };
+  if (status === "failed") return { outcome: "hold", label: "Not read yet", tone: "person", short: "The AI was busy", reason: "The AI was busy, so the documents still need reading.", action: "Try again", holder: PEOPLE.assistant.name, title: "Assistant" };
+  if (status === "decided" && decision) {
+    const said = rec ?? decision.action;
+    return { outcome: said, label: ACTION_LABEL[said], tone: said, short: shortReason(data), reason: reasonFor(file), action: "View", holder: decision.by, title: `Decided to ${decision.action}` };
+  }
 
   const asAssistant = role === "assistant" && needsRole(file, role);
   const action = asAssistant ? (task ? (task.kind === "confirm" ? "Confirm" : "Check") : "Approve") : needsRole(file, role) ? "Review" : "View";
   if (rec && !holds.length) {
-    return { outcome: rec, label: ACTION_LABEL[rec], tone: rec, reason: reasonFor(file), action, holder: PEOPLE[asAssistant ? "assistant" : file.route].name, title: asAssistant ? "Assistant" : PEOPLE[file.route].title };
+    return { outcome: rec, label: ACTION_LABEL[rec], tone: rec, short: shortReason(data), reason: reasonFor(file), action, holder: PEOPLE[asAssistant ? "assistant" : file.route].name, title: asAssistant ? "Assistant" : PEOPLE[file.route].title };
   }
   const withBroker = status === "waiting_broker";
   return {
-    outcome: "hold", label: withBroker ? "Waiting for broker" : "On hold", tone: withBroker ? "plain" : "person", reason: reasonFor(file), action,
+    outcome: "hold", label: withBroker ? "Waiting for broker" : "On hold", tone: withBroker ? "plain" : "person", short: shortReason(data), reason: reasonFor(file), action,
     holder: withBroker ? data.broker.firm : PEOPLE.assistant.name, title: withBroker ? "Broker" : "Assistant",
   };
 }
@@ -56,7 +60,7 @@ export const hoursOpen = (file: Case, now = new Date()) => workingHours(file.rec
 export const waitAvoided = ({ status, data }: Case) =>
   (status === "ready" || status === "decided") && !data.asked.some((id) => data.settled[id]) && (data.assessment?.gaps ?? []).some((g) => g.why === "missing" && g.result === "non_blocking");
 
-/** The three numbers at the top of My work. */
+/** The headline numbers on the dashboard. */
 export function summarise(cases: Case[], now = new Date()) {
   const decided = cases.filter((c) => c.status === "decided" && c.decision);
   const open = cases.filter((c) => c.status !== "decided");
