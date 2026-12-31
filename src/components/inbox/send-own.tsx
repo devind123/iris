@@ -1,5 +1,6 @@
 "use client";
 
+import { ShieldAlert } from "lucide-react";
 import { useActionState } from "react";
 import { sendOwn } from "@/app/actions";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ export function SendOwn() {
   const [state, action, pending] = useActionState(sendOwn, null);
   return (
     <form action={action} className="space-y-6">
-      <p className="rounded-lg border border-input bg-white p-4"><strong className="font-medium">Don&apos;t upload real client data.</strong> The free AI service may keep it, and people there may read it.</p>
+      <p className="flex gap-3 rounded-lg bg-muted px-4 py-3.5 text-[15px] leading-6"><ShieldAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.75} aria-hidden="true" /><span><strong className="font-medium">Use made-up files, not real client data.</strong> Google&apos;s free AI reads them and may keep them, and people there may see them.</span></p>
       <div>
         <label htmlFor="insured" className="mb-1.5 block text-sm">Business to insure</label>
         <input id="insured" name="insured" required maxLength={80} autoComplete="off" className="h-10 w-full rounded-lg border border-input bg-white px-3 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />

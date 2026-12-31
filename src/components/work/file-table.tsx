@@ -12,7 +12,7 @@ import { Why } from "./why";
 
 /* One grid for the heading and every row, so columns line up down the page and
    across both lists. Every cell is two short lines, so every row is one height. */
-const COLUMNS = "xl:gap-x-3 min-[90rem]:gap-x-6 min-[90rem]:px-6 xl:grid-cols-[minmax(212px,1.5fr)_minmax(114px,.7fr)_minmax(76px,.6fr)_minmax(208px,1.6fr)_minmax(118px,.8fr)_minmax(120px,.7fr)]";
+const COLUMNS = "xl:gap-x-3 min-[90rem]:gap-x-6 min-[90rem]:px-6 xl:grid-cols-[minmax(224px,1.5fr)_minmax(118px,.7fr)_minmax(84px,.6fr)_minmax(212px,1.4fr)_minmax(136px,.9fr)_92px]";
 const shortDay = (iso: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(iso));
 const daysTo = (iso: string) => Math.round((new Date(iso).getTime() - Date.now()) / 86_400_000);
 const weekday = (at: Date) => new Intl.DateTimeFormat("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).format(at);
@@ -21,7 +21,7 @@ export function FileTable({ files, role, mine = false }: { files: Case[]; role: 
   return (
     <div className="overflow-hidden rounded-xl bg-white shadow-lift">
       <div className={cn("hidden h-11 items-center gap-x-4 border-b bg-paper px-4 text-[13px] text-soft xl:grid", COLUMNS)} aria-hidden="true">
-        <span>Submission</span><span>Value</span><span>Cover starts</span><span>Iris Recommendation</span><span title="Monday to Friday, 9 to 5 Eastern">Working hours</span><span className="text-right">{mine ? "" : "Who has it"}</span>
+        <span>Submission</span><span>Value</span><span>Cover starts</span><span>Iris Recommendation</span><span>Now with</span><span />
       </div>
       <ul className="stagger">{files.map((file) => <Row key={file.id} file={file} role={role} mine={mine} />)}</ul>
     </div>
@@ -52,10 +52,9 @@ function Row({ file, role, mine }: { file: Case; role: Role; mine: boolean }) {
         <Cell top={<span className="xl:whitespace-nowrap">{data.assessment ? valueLabel(data) : "Reading"}</span>} under={data.assessment ? `${data.locations} ${data.locations === 1 ? "location" : "locations"}` : ""} />
         <Cell top={data.startDate ? shortDay(data.startDate) : "Not known"} under={data.startDate ? `in ${daysTo(data.startDate)} days` : ""} />
         <Why outcome={row.outcome} label={row.label} tone={row.tone} short={row.short} reason={row.reason} limits={limitsBehind(data.assessment?.checks ?? [])} />
-        <Cell top={workingTime(hoursOpen(file))} under={file.decision ? "to decision" : `since ${weekday(file.receivedAt)}`} />
-        {mine
-          ? <span className={cn(buttonVariants({ variant: "outline" }), "col-span-2 h-10 px-4 group-hover:border-ink group-hover:bg-ink group-hover:text-white xl:col-span-1 xl:h-9 xl:w-[92px] xl:justify-self-end")}>{row.action}</span>
-          : <Cell className="xl:text-right [&>:first-child]:xl:justify-end" top={<span className="truncate">{row.holder}</span>} under={row.title} />}
+        <Cell top={<span className="truncate" title={mine ? undefined : row.holder}>{mine ? "You" : file.status === "working" ? "Iris" : row.title}</span>}
+          under={<span title={`Working hours since ${weekday(file.receivedAt)}. Monday to Friday, 9 to 5 Eastern.`}>{file.decision ? "after" : "open"} {workingTime(hoursOpen(file))}</span>} />
+        <span className={cn(buttonVariants({ variant: "outline" }), "col-span-2 h-10 px-0 group-hover:border-ink group-hover:bg-ink group-hover:text-white xl:col-span-1 xl:h-9 xl:w-full")}>{row.action}</span>
     </li>
   );
 }
